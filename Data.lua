@@ -242,8 +242,23 @@ function D.Details(id)
 	end
 end
 
--- extra search words for a stat, by a piece of its key
-local STAT_ALIASES = { MANA_REGENERATION = "mp5" }
+-- extra search words for a stat, by its key without ITEM_MOD_ and _SHORT; spell power is damage and healing
+local STAT_ALIASES = {
+	MANA_REGENERATION = "mp5", POWER_REGEN0 = "mp5",
+	HEALTH_REGEN = "hp5", HEALTH_REGENERATION = "hp5",
+	SPELL_POWER = "sp spell damage healing",
+	SPELL_DAMAGE_DONE = "sp spell damage",
+	SPELL_HEALING_DONE = "spell healing",
+	ATTACK_POWER = "ap",
+	RANGED_ATTACK_POWER = "rap ranged",
+}
+-- a short name only matches as a whole word, so "sp" isn't spirit
+local ALIAS_WORDS = {}
+for _, words in pairs(STAT_ALIASES) do
+	for word in words:gmatch("%S+") do
+		ALIAS_WORDS[word] = true
+	end
+end
 
 -- its stats for the search: { text = every stat's words, list = { { words, value } } }; nil until the game
 -- has the item's data
@@ -268,12 +283,11 @@ function D.Stats(id)
 		local label = _G[key]
 		if type(label) == "string" and type(value) == "number" then
 			local words = (label:gsub("%%.", "")):lower()
-			for piece, alias in pairs(STAT_ALIASES) do
-				if key:find(piece, 1, true) then
-					words = words .. " " .. alias
-				end
+			local alias = STAT_ALIASES[(key:gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""))]
+			if alias then
+				words = words .. " " .. alias
 			end
-			known.list[#known.list + 1] = { words = words, value = value }
+			known.list[#known.list + 1] = { words = words, starts = " " .. words .. " ", value = value }
 			texts[#texts + 1] = words
 		end
 	end
@@ -282,19 +296,33 @@ function D.Stats(id)
 	return known
 end
 
--- "spirit5": a stat word with at least that much; "mp53" also tries mp5 at 3, so the split doesn't matter
+-- name matches the start of a stat word, so "ag" is agility and not "damage"
+local function hasStat(stats, name, amount)
+	if not name:find("^%a") then
+		return false
+	end
+	local find = ALIAS_WORDS[name] and (" " .. name .. " ") or (" " .. name)
+	for _, stat in ipairs(stats.list) do
+		if stat.value >= amount and stat.starts:find(find, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- "5spi" or "spirit5": a stat with at least that much; "mp53" also tries mp5 at 3, so the split doesn't matter
 function D.StatAtLeast(stats, word)
+	local amount, name = word:match("^(%d+)(.+)$")
+	if amount and hasStat(stats, name, tonumber(amount)) then
+		return true
+	end
 	for i = #word, 2, -1 do
-		local name, amount = word:sub(1, i - 1), word:sub(i)
+		name, amount = word:sub(1, i - 1), word:sub(i)
 		if not amount:find("^%d+$") then
 			break
 		end
-		if name:find("%a") then
-			for _, stat in ipairs(stats.list) do
-				if stat.value >= tonumber(amount) and stat.words:find(name, 1, true) then
-					return true
-				end
-			end
+		if hasStat(stats, name, tonumber(amount)) then
+			return true
 		end
 	end
 	return false

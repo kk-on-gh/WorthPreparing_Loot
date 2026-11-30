@@ -3,6 +3,16 @@ local _, L = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 L.CHANGELOG = {
 	{
+		version = "0.1.1", date = "2026-11-30", shipped = true,
+		sections = {
+			{ heading = "Changed", items = {
+				"Stat search also takes the number first, with or without a space: \"5 spi\", \"10mp5\", \"7 ag\". A stat now matches from the start of its name, so \"ag\" finds Agility and not weapon damage.",
+				"Stat search knows short names: \"sp\" (spell power), \"ap\", \"mp5\" and \"hp5\". Spell power also counts when you search for healing or spell damage, so \"5 heal\" finds items that say \"damage and healing\".",
+				"A comma in the search means or: \"5 int, 5 agi\" lists items with either, \"leather hands, mail feet\" lists both kinds.",
+			}},
+		},
+	},
+	{
 		version = "0.1", date = "2026-11-29", shipped = true,
 		sections = {
 			{ heading = "Added", items = {

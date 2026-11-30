@@ -28,8 +28,9 @@ local SEARCH = {
 	text = "Type item names, bosses, mobs, slots, types or stats. Every word has to match, and part of a word is enough:\n\n"
 		.. "- \"leather hands\": leather gloves\n"
 		.. "- \"neck spirit\": necklaces with Spirit\n"
-		.. "- \"spirit5\": a number on the end means at least that much\n"
-		.. "- \"mp52\": 2 or more mana per 5 seconds\n"
+		.. "- \"5 spi\" or \"spirit5\": a number before or after a stat means at least that much\n"
+		.. "- \"15 heal\", \"5 sp\", \"2mp5\": healing, spell power, mana per 5 seconds\n"
+		.. "- \"5 int, 5 agi\": a comma means or\n"
 		.. "- \"cobrahn\": everything that boss drops",
 }
 

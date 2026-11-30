@@ -33,7 +33,7 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 * A new tab in Worth Preparing's window, so there's no extra window to keep track of.
 * Pick which dungeons to list: the one open in the Dungeons tab, the ones around your level, the ones Worth Preparing says you're ready to run, or all of them.
-* A search box that takes item names, bosses, mobs, slots, types and stats. Every word has to match, so "leather hands" finds leather gloves and "neck spirit" finds necklaces with Spirit. Put a number on the end of a stat for at least that much: "spirit5", "int3", or "mp52" for 2 or more mana per 5 seconds.
+* A search box that takes item names, bosses, mobs, slots, types and stats. Every word has to match, so "leather hands" finds leather gloves and "neck spirit" finds necklaces with Spirit. Put a number before or after a stat for at least that much: "5 spi", "spirit5", "7 agi", or "2mp5" for 2 or more mana per 5 seconds. Short names work too: "15 heal", "5 sp", "ap", "hp5". A comma means or: "5 int, 5 agi" lists items with either.
 * Filters for slot, type, quality, where it drops (bosses, rares, trash, quest rewards) and who can use it. "Usable by: Me" also counts your level for mail and plate, and only lists recipes for professions you have. Shift-click a filter entry to show only that one.
 * Two views: **Icons**, big item cards under each boss's portrait with each dungeon's art as a banner, and **List**, a table you can sort, with columns you can resize and hide.
 

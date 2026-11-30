@@ -194,7 +194,35 @@ local function questDone(id)
 end
 
 local waitingForStats = false
-local function passes(item, words, who, level, faction)
+local function matches(item, word)
+	if item.search:find(word, 1, true) then
+		return true
+	end
+	local stats = D.Stats(item.id)
+	-- its stats aren't known yet: search again as item data arrives
+	if not stats then
+		waitingForStats = true
+		return false
+	end
+	return stats.text:find(word, 1, true) ~= nil or D.StatAtLeast(stats, word)
+end
+
+local function matchesAll(item, words)
+	for _, word in ipairs(words) do
+		if type(word) == "table" then
+			-- "5 spi": both words as typed, or as one ("5spi")
+			if not (matches(item, word[1]) and matches(item, word[2])) and not matches(item, word[1] .. word[2]) then
+				return false
+			end
+		elseif not matches(item, word) then
+			return false
+		end
+	end
+	return true
+end
+
+-- anyOf: the search's comma-separated parts, each a list of words that all have to match
+local function passes(item, anyOf, who, level, faction)
 	local db = L.db
 	if db.hideGone and killedLive(item.group, item.dungeon) and not L.Run.Dropped(item.id, item.group) then
 		return false
@@ -227,20 +255,15 @@ local function passes(item, words, who, level, faction)
 	if db.wantedOnly and not L.IsWanted(item.id) then
 		return false
 	end
-	for _, word in ipairs(words) do
-		if not item.search:find(word, 1, true) then
-			local stats = D.Stats(item.id)
-			-- its stats aren't known yet: search again as item data arrives
-			if not stats then
-				waitingForStats = true
-				return false
-			end
-			if not stats.text:find(word, 1, true) and not D.StatAtLeast(stats, word) then
-				return false
-			end
+	if #anyOf == 0 then
+		return true
+	end
+	for _, words in ipairs(anyOf) do
+		if matchesAll(item, words) then
+			return true
 		end
 	end
-	return true
+	return false
 end
 
 local function sortValue(item, key, order)
@@ -311,10 +334,21 @@ local function rebuild()
 	dungeonCount = #dungeons
 	multi = dungeonCount > 1
 	local order, levels = dungeonInfo()
-	local words = {}
+	local anyOf = {}
 	waitingForStats = false
-	for word in searchText:lower():gmatch("%S+") do
-		words[#words + 1] = word
+	for part in searchText:lower():gmatch("[^,]+") do
+		local words = {}
+		for word in part:gmatch("%S+") do
+			local last = words[#words]
+			if type(last) == "string" and last:find("^%d+$") and word:find("^%a") then
+				words[#words] = { last, word }
+			else
+				words[#words + 1] = word
+			end
+		end
+		if #words > 0 then
+			anyOf[#anyOf + 1] = words
+		end
 	end
 	local class, classLevel, professions = chosenClass()
 	local who = { class = class, level = classLevel, professions = professions }
@@ -328,7 +362,7 @@ local function rebuild()
 			present.type[item.type] = (present.type[item.type] or 0) + 1
 			present.quality[item.quality] = (present.quality[item.quality] or 0) + 1
 			present.kind[item.kind] = (present.kind[item.kind] or 0) + 1
-			if passes(item, words, who, level, faction) then
+			if passes(item, anyOf, who, level, faction) then
 				items[#items + 1] = item
 			end
 		end
@@ -1698,7 +1732,7 @@ local function build(content)
 		changed()
 	end)
 	search:SetHeight(22)
-	UI.AttachHookTooltip(search, "Item names, bosses, mobs, slots, types and stats. Every word has to match: \"leather hands\", \"neck spirit\", \"cobrahn\".\n\nA number on the end of a stat means at least that much: \"spirit5\", \"int3\", \"mp52\" (mp5 is mana per 5 seconds).\n\nStats show up as the game loads each item, so a search across many dungeons can take a moment to fill in.\n\nEscape or the x clears it.")
+	UI.AttachHookTooltip(search, "Item names, bosses, mobs, slots, types and stats. Every word has to match: \"leather hands\", \"neck spirit\", \"cobrahn\". A comma means or: \"5 int, 5 agi\".\n\nA number before or after a stat means at least that much: \"5 spi\", \"spirit5\", \"15 heal\". Short names work too: sp, ap, mp5 and hp5 (mana and health per 5 seconds). Spell power counts for healing and spell damage.\n\nStats show up as the game loads each item, so a search across many dungeons can take a moment to fill in.\n\nEscape or the x clears it.")
 
 	local filters = {
 		{ key = "slot", text = "Slot", open = function(self) filterMenu(self, "Slot", D.SLOTS, L.db.hiddenSlots, present.slot) end },
