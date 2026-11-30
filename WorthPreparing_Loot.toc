@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Worth Preparing: Loot
+## Notes: Adds a Loot tab to Worth Preparing: what every dungeon's bosses, rares, trash and quests give, to search and filter. Reads ForeverDungeonJournal's loot data.
+## Author: Malice
+## Version: 0.1
+## Group: WorthPreparing
+## Dependencies: WorthPreparing, ForeverDungeonJournal
+## SavedVariables: WorthPreparingLootDB
+## IconTexture: Interface\AddOns\WorthPreparing_Loot\Media\Icon.png
+## X-License: GPL-3.0
+
+Core.lua
+Changelog.lua
+Data.lua
+Run.lua
+LootTab.lua
+Panel.lua
+Options.lua
+Tour.lua
