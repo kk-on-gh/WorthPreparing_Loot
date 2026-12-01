@@ -3,6 +3,18 @@ local _, L = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 L.CHANGELOG = {
 	{
+		version = "0.1.2", date = "2026-12-01", shipped = true,
+		sections = {
+			{ heading = "Added", items = {
+				"Boss and rare levels, from Dungeon Journal, show beside each boss's item count in both views.",
+			}},
+			{ heading = "Changed", items = {
+				"Dungeon and boss rows spell out their item count, \"(17 items)\", instead of a bare number.",
+				"Text cut off with \"...\" (a card's name or the line under it, a list column) shows in full when you hover it.",
+			}},
+		},
+	},
+	{
 		version = "0.1.1", date = "2026-11-30", shipped = true,
 		sections = {
 			{ heading = "Changed", items = {

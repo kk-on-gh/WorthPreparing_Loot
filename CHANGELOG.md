@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.2] - 2026-12-01
+
+### Added
+- Boss and rare levels, from Dungeon Journal, show beside each boss's item count in both views.
+
+### Changed
+- Dungeon and boss rows spell out their item count, "(17 items)", instead of a bare number.
+- Text cut off with "..." (a card's name or the line under it, a list column) shows in full when you hover it.
+
 ## [0.1.1] - 2026-11-30
 
 ### Changed

@@ -524,6 +524,13 @@ local function add(list, dungeon, raw, fields)
 	list[#list + 1] = item
 end
 
+-- FDJ's level text for a boss or rare: "38" or "52-53"
+local function bossLevel(t, dungeon, name)
+	local byDungeon = type(t.BOSS_LEVELS) == "table" and t.BOSS_LEVELS[dungeon]
+	local level = type(byDungeon) == "table" and type(name) == "string" and byDungeon[name]
+	return (type(level) == "string" or type(level) == "number") and tostring(level) or nil
+end
+
 -- every item one dungeon gives, bosses in FDJ's order, then its quests' rewards
 function D.Items(dungeon)
 	if cache[dungeon] then
@@ -546,6 +553,7 @@ function D.Items(dungeon)
 				group = dungeon .. "|" .. bi,
 				groupLabel = boss.name or "?",
 				groupOrder = bi,
+				level = not boss.trash and bossLevel(t, dungeon, boss.name) or nil,
 				groupDisplayID = not boss.trash and (tonumber(boss.displayID) or displays[tonumber(boss.npcID) or 0]) or nil,
 				groupIcon = boss.customIcon or page.icon,
 			}

@@ -389,6 +389,7 @@ local function rebuild()
 				g.label = item.groupLabel
 				g.kind = item.kind
 				g.displayID = item.groupDisplayID
+				g.level = item.level
 				g.icon = item.groupIcon
 				g.rank = (order[item.dungeon] or 999) * 1000 + (item.groupOrder or 0)
 			end
@@ -533,6 +534,10 @@ local function linkFor(item)
 	return ("|cff%02x%02x%02x|Hitem:%d::::::::::::|h[%s]|h|r"):format(r * 255, g * 255, b * 255, item.id, item.name)
 end
 
+local function itemsText(n)
+	return n == 1 and "(1 item)" or ("(" .. n .. " items)")
+end
+
 local function fromText(item)
 	if item.kind == "quest" then
 		return "Quest: " .. tostring(item.from) .. (item.choice and ", pick one" or "")
@@ -625,6 +630,25 @@ local function itemLeave()
 	if GameTooltip then
 		GameTooltip:Hide()
 	end
+end
+
+-- a line cut off with "...": hovering it shows the whole text; right-click still opens the item's menu
+local function fullTextOnHover(owner, fs, menu)
+	local hit = CreateFrame("Button", nil, owner)
+	hit:SetAllPoints(fs)
+	hit:RegisterForClicks("RightButtonUp")
+	hit:SetScript("OnClick", menu)
+	hit:SetScript("OnEnter", function(self)
+		if fs:IsShown() and fs.IsTruncated and fs:IsTruncated() then
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(fs:GetText() or "", 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end
+	end)
+	hit:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	return hit
 end
 
 local function createStar(parent, size)
@@ -746,6 +770,16 @@ local function createRow(i)
 		row.cells[col.key] = cell
 	end
 
+	local function rowMenu()
+		if row.data and row.data.item then
+			itemMenu(row, row.data.item)
+		end
+	end
+	row.hits = { fullTextOnHover(row, row.name, rowMenu) }
+	for _, col in ipairs(COLUMNS) do
+		row.hits[#row.hits + 1] = fullTextOnHover(row, row.cells[col.key], rowMenu)
+	end
+
 	-- item rows take only the right-click menu; the tooltip and modified clicks stay on the icon
 	row:SetScript("OnClick", function(self, button)
 		local data = self.data
@@ -784,6 +818,9 @@ local function fillHeaderRow(row, data)
 	row.layout = nil
 	row:EnableMouse(true)
 	row.hover:SetAlpha(1)
+	for _, hit in ipairs(row.hits) do
+		hit:Hide()
+	end
 	indentRow(row, data.depth)
 	row.star:Hide()
 	row.icon:Hide()
@@ -798,15 +835,16 @@ local function fillHeaderRow(row, data)
 	row.underline:Show()
 	row.accent:SetShown(g.isDungeon == true)
 	local text = g.kind == "rare" and (g.label .. " (rare)") or g.label
-	if g.isDungeon and g.levelText then
-		text = text .. "  " .. UI.ColorText("Level " .. g.levelText, DIM)
-	elseif multi and not g.isDungeon and not g.parent then
+	local level = g.isDungeon and g.levelText or (not g.isDungeon and g.level)
+	local tail = (level and ("- Level " .. level .. " ") or "") .. itemsText(#g.items)
+	text = text .. " " .. UI.ColorText(tail, DIM)
+	if multi and not g.isDungeon and not g.parent then
 		text = text .. "  " .. UI.ColorText(g.dungeon, DIM)
 	end
 	if not g.isDungeon and killedLive(g.key, g.dungeon) then
 		text = text .. "  " .. UI.ColorText("Killed", KILLED_COLOR)
 	end
-	row.headerText:SetText(text .. "  " .. UI.ColorText(tostring(#g.items), DIM))
+	row.headerText:SetText(text)
 end
 
 local function fillItemRow(row, data, index)
@@ -814,6 +852,9 @@ local function fillItemRow(row, data, index)
 	row.item, row.iconButton.item = item, item
 	row:EnableMouse(true)
 	row.hover:SetAlpha(0)
+	for _, hit in ipairs(row.hits) do
+		hit:Show()
+	end
 	indentRow(row, data.depth)
 	row.toggle:Hide()
 	row.headerText:Hide()
@@ -956,6 +997,13 @@ local function createCard(line, j)
 	card.sub:SetJustifyH("LEFT")
 	card.sub:SetWordWrap(false)
 	card.sub:SetTextColor(DIM[1], DIM[2], DIM[3])
+	local function cardMenu()
+		if card.item then
+			itemMenu(card, card.item)
+		end
+	end
+	fullTextOnHover(card, card.name, cardMenu)
+	fullTextOnHover(card, card.sub, cardMenu)
 
 	line.cards[j] = card
 	return card
@@ -1108,7 +1156,7 @@ local function fillBanner(line, name, levelText, data)
 	end
 	banner.art:SetShown(art ~= nil)
 	banner.shade:SetShown(art ~= nil)
-	local count = data and data.header and ("  " .. UI.ColorText(tostring(#data.header.items), DIM)) or ""
+	local count = data and data.header and (" " .. UI.ColorText(itemsText(#data.header.items), DIM)) or ""
 	banner.name:SetText(name .. count)
 	banner.sub:SetText(levelText and ("Level " .. levelText) or "")
 	banner.toggle:SetShown(data ~= nil)
@@ -1141,6 +1189,9 @@ local function fillHeaderLine(line, data)
 	hdr.portrait:SetDesaturated(killed)
 	hdr.name:SetText(g.label)
 	local bits = { #g.items == 1 and "1 item" or (#g.items .. " items") }
+	if g.level then
+		table.insert(bits, 1, "Level " .. g.level)
+	end
 	if killed then
 		table.insert(bits, 1, UI.ColorText("Killed", KILLED_COLOR))
 	end

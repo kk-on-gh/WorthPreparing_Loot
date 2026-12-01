@@ -2,6 +2,8 @@
 
 Know what's in there before you go in, and know when it drops.
 
+<iframe src="https://www.youtube.com/embed/JcfuLiwfil8" width="840" height="471" allowfullscreen="allowfullscreen"></iframe>
+
 **Worth Preparing: Loot** adds a Loot tab to Worth Preparing: everything every dungeon gives, to search and filter, plus **a wish list that keeps watch for you while you run.**
 
 Worth Preparing gets me ready to go in. Once I was ready, the next question was always "what's in there for me?", and then, halfway through the run, "wait, was that the boss with the bracers?" So this plugin answers that. Star the things you want, and it takes care of the rest: it shows you which boss has them as you go, tells you when one drops, and clears the star once it's in your bags.
@@ -29,32 +31,38 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 **The Loot tab**
 
-![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/Screenshots/icons.png)
+![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/gifs/loot-tab.gif)
 
 * A new tab in Worth Preparing's window, so there's no extra window to keep track of.
 * Pick which dungeons to list: the one open in the Dungeons tab, the ones around your level, the ones Worth Preparing says you're ready to run, or all of them.
 * A search box that takes item names, bosses, mobs, slots, types and stats. Every word has to match, so "leather hands" finds leather gloves and "neck spirit" finds necklaces with Spirit. Put a number before or after a stat for at least that much: "5 spi", "spirit5", "7 agi", or "2mp5" for 2 or more mana per 5 seconds. Short names work too: "15 heal", "5 sp", "ap", "hp5". A comma means or: "5 int, 5 agi" lists items with either.
+
+![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/gifs/search.gif)
+
 * Filters for slot, type, quality, where it drops (bosses, rares, trash, quest rewards) and who can use it. "Usable by: Me" also counts your level for mail and plate, and only lists recipes for professions you have. Shift-click a filter entry to show only that one.
 * Two views: **Icons**, big item cards under each boss's portrait with each dungeon's art as a banner, and **List**, a table you can sort, with columns you can resize and hide.
 
-![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/Screenshots/list.png)
+![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/gifs/list.gif)
 
 * Group by boss or by dungeon, or not at all. With several dungeons listed, each one folds away like a boss does.
 * Hover an item's icon for the full tooltip, Shift-click to link it, Ctrl-click to try it on. Right-click anywhere on it for more: want it, link it, show only that dungeon, or open the dungeon in the Dungeons tab.
 
 **The wish list**
 
-![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/Screenshots/wanted.png)
+![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/gifs/stars.gif)
 
 * Click an item's star to want it. Stars are kept per character.
 * Tick "Wanted only" to list just your stars. Pick All dungeons too, and you can see at a glance which runs have something for you, and from which boss.
+
+![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/Screenshots/wanted.png)
+
 * When something you want drops, you're told once: a sound (five to pick from), a chat line, and a pulse on the item in the Guide Me window. A message in the middle of the screen can join them. Each one can be turned on or off.
 * It counts the drop when the item is up for a roll, on a corpse you open, or, if you missed both, when someone gets it.
 * Once a wanted item lands in your bags (looted, a quest reward, bought or made), its star clears itself, with a line in chat saying so.
 
 **Inside a dungeon**
 
-![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/Screenshots/inside.png)
+![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/gifs/inside.gif)
 
 * Guide Me's small window (the one that pauses while you're inside) shows the next boss and what it drops, your wanted items first. Its Filter button picks what else shows. Closed it? "Show loot window" on the Loot tab brings it back.
 * It follows the boss you target, then Forever Dungeon Routes' route if you have it, then the journal's order.
