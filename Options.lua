@@ -37,7 +37,7 @@ StaticPopupDialogs["WPREPLOOT_RESET_TAB"] = {
 }
 
 StaticPopupDialogs["WPREPLOOT_RESET_OPTIONS"] = {
-	text = "Put every option on this page, and the Guide Me window's loot filter, back to its default? Reloads your UI.",
+	text = "Put every option on this page, and the Mini Panel's loot filter, back to its default? Reloads your UI.",
 	button1 = "Reset",
 	button2 = "Cancel",
 	OnAccept = function()
@@ -54,31 +54,27 @@ local function build(page)
 	local db = L.db
 	local y = -2
 
-	local canPing = L.CanPing()
 	local layout
-	local dungeons = UI.CreateSectionBox(page, y, 102, "In dungeons")
-	UI.CreateOptionCheckbox(dungeons, 10, -30, "Show loot in the Guide Me window", db.guidePanel, function(checked)
-		db.guidePanel = checked
-		API.RefreshGuideWindow()
-	end, "Inside a dungeon, Worth Preparing's small Guide Me window shows the next boss and what it drops, "
-		.. "your wanted items first. Its Filter button picks what else shows. Closed it? \"Show loot window\" on the Loot tab brings it back.")
-	UI.CreateOptionCheckbox(dungeons, 10, -54, "Turn on Live when I enter a dungeon", db.liveOnEnter, function(checked)
+	local dungeons = UI.CreateSectionBox(page, y, 134, "In dungeons")
+	dungeons.height = 134
+	UI.CreateOptionCheckbox(dungeons, 10, -30, "Turn on Live when I enter a dungeon", db.liveOnEnter, function(checked)
 		db.liveOnEnter = checked
 	end, "Live switches the Loot tab to the dungeon you're in, marks the bosses you've killed and shows what dropped. "
 		.. "Off, it waits for you to press Live on the Loot tab.")
-	UI.CreateOptionCheckbox(dungeons, 10, -78, "Hide what a killed boss didn't drop", db.hideGone, function(checked)
+	UI.CreateOptionCheckbox(dungeons, 10, -54, "Hide what a killed boss didn't drop", db.hideGone, function(checked)
 		db.hideGone = checked
 		L.Changed()
 		API.RefreshGuideWindow()
-	end, "Once a boss is down, Live and the Guide Me window show only what it dropped. Off, the rest stays, faded.\n\n"
+	end, "Once a boss is down, Live and the Mini Panel show only what it dropped. Off, the rest stays, faded.\n\n"
 		.. "A drop counts once it's seen in a roll, a loot window or loot chat, so the list can fill in a moment after the kill.")
-	UI.CreateOptionCheckbox(dungeons, 10, -102, "Tell my group when I reset a dungeon", db.shareResets, function(checked)
+	UI.CreateOptionCheckbox(dungeons, 10, -78, "Tell my group when I reset a dungeon", db.shareResets, function(checked)
 		db.shareResets = checked
 	end, "Only whoever resets a dungeon is told it's reset. With this on, when that's you, the others in your group "
 		.. "who use Worth Preparing: Loot hear it too, so their runs start over. It sends the dungeon's name, nothing else.\n\n"
 		.. "Hearing it from others is always on: it only starts your own run over.")
+
 	local holdLabel = UI.CreateLabel(dungeons, "After a kill, stay on that boss for", "GameFontHighlightSmall")
-	holdLabel:SetPoint("TOPLEFT", 14, -134)
+	holdLabel:SetPoint("TOPLEFT", 14, -110)
 	local holds = {}
 	for _, seconds in ipairs({ 0, 5, 10, 15, 30, 60, -1 }) do
 		holds[#holds + 1] = { value = seconds, text = (seconds == 0 and "No time (move on)") or (seconds < 0 and "Until I move on")
@@ -88,50 +84,9 @@ local function build(page)
 		db.holdKilled = v
 	end, 140, 20)
 	holdDropdown:SetPoint("LEFT", holdLabel, "RIGHT", 8, 0)
-	UI.AttachHookTooltip(holdDropdown, "How long the Guide Me window keeps a boss you just killed up, with what it dropped, "
+	UI.AttachHookTooltip(holdDropdown, "How long the Mini Panel keeps a boss you just killed up, with what it dropped, "
 		.. "before moving on to the next one. Targeting or pulling another boss moves on sooner.\n\n"
 		.. "Until I move on: it stays until you use the arrows, target a boss or pull one.")
-	UI.CreateOptionCheckbox(dungeons, 10, -154, "Click a boss's portrait to target it", db.clickTarget, function(checked)
-		db.clickTarget = checked
-		API.RefreshGuideWindow()
-		layout()
-	end, "The portrait in the Guide Me window targets that boss when it's in sight. "
-		.. "Changes wait until you're out of combat; mid-fight it keeps the boss it had.")
-	local markLabel = UI.CreateLabel(dungeons, "And mark it with", "GameFontHighlightSmall")
-	markLabel:SetPoint("TOPLEFT", 40, -186)
-	local marks = { { value = 0, text = "No marker" } }
-	for i, name in ipairs({ "Star", "Circle", "Diamond", "Triangle", "Moon", "Square", "Cross", "Skull" }) do
-		marks[#marks + 1] = { value = i, text = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. i .. ":14|t " .. name }
-	end
-	local markDropdown = UI.CreateDropdown(dungeons, marks, function(v) return (db.clickMark or 0) == v end, function(v)
-		db.clickMark = v
-		API.RefreshGuideWindow()
-	end, 140, 20)
-	markDropdown:SetPoint("LEFT", markLabel, "RIGHT", 8, 0)
-	UI.AttachHookTooltip(markDropdown, "Puts this marker on the boss when you click its portrait. "
-		.. "If the boss already has it, the click takes it off, the way the game's own /tm does.")
-	local ping
-	if canPing then
-		ping = UI.CreateOptionCheckbox(dungeons, 34, -206, "And ping it", db.clickPing, function(checked)
-			db.clickPing = checked
-			API.RefreshGuideWindow()
-		end, "An attack ping on the boss for your group, when you click its portrait.")
-	end
-	-- the marker and ping only matter while clicking targets
-	local function clickParts(shown)
-		markLabel:SetShown(shown)
-		markDropdown:SetShown(shown)
-		if ping then
-			ping:SetShown(shown)
-			ping.label:SetShown(shown)
-		end
-	end
-	dungeons.height = function()
-		if not db.clickTarget then
-			return 178
-		end
-		return canPing and 242 or 218
-	end
 
 	local look = UI.CreateSectionBox(page, y, 92, "Icons view")
 	look.height = 92
@@ -145,7 +100,7 @@ local function build(page)
 	end, "Each dungeon's loading screen art above its bosses, when listing several dungeons. "
 		.. "Worth Preparing's own \"dungeon art\" option turns these off too.")
 
-	local wanted = UI.CreateSectionBox(page, y, 88, "Wanted items")
+	local wanted = UI.CreateSectionBox(page, y, 112, "Wanted items")
 	local count = UI.CreateLabel(wanted, "", "GameFontHighlightSmall")
 	count:SetPoint("TOPLEFT", 12, -36)
 	UI.CreateOptionCheckbox(wanted, 10, -56, "Unstar items when you get them", db.unwantOnLoot, function(checked)
@@ -153,26 +108,31 @@ local function build(page)
 		L.ApplyUnwant()
 	end, "When a wanted item lands in your bags (looted, a quest reward, bought or made), it comes off your wanted list, "
 		.. "with a line in your own chat window saying so.")
-	UI.CreateOptionCheckbox(wanted, 10, -80, "Tell me when something I want drops", db.notifyWanted, function(checked)
+	UI.CreateOptionCheckbox(wanted, 10, -80, "Mark wanted items in quest rewards", db.questStars, function(checked)
+		db.questStars = checked
+		L.ApplyQuestStars()
+	end, "When you accept or hand in a quest, or look at it in your quest log or on the map, "
+		.. "a star marks the rewards you want, so you know which one to pick.")
+	UI.CreateOptionCheckbox(wanted, 10, -104, "Tell me when something I want drops", db.notifyWanted, function(checked)
 		db.notifyWanted = checked
 		layout()
 	end, "Once per drop: when a wanted item is up for a roll or on a corpse you open, "
 		.. "or, if you missed both, when someone gets it.")
 	local tellParts = {
-		UI.CreateOptionCheckbox(wanted, 34, -104, "With a message in the middle of the screen", db.notifyScreen, function(checked)
+		UI.CreateOptionCheckbox(wanted, 34, -128, "With a message in the middle of the screen", db.notifyScreen, function(checked)
 			db.notifyScreen = checked
 		end, "Like a raid warning."),
-		UI.CreateOptionCheckbox(wanted, 34, -128, "With a sound", db.notifySound, function(checked)
+		UI.CreateOptionCheckbox(wanted, 34, -152, "With a sound", db.notifySound, function(checked)
 			db.notifySound = checked
 			layout()
 		end, "Pick which one beside it."),
-		UI.CreateOptionCheckbox(wanted, 34, -152, "With a line in chat", db.notifyChat, function(checked)
+		UI.CreateOptionCheckbox(wanted, 34, -176, "With a line in chat", db.notifyChat, function(checked)
 			db.notifyChat = checked
 		end, "In your own chat window, as a record. Worth Preparing's \"Show messages in chat\" option turns this off too."),
-		UI.CreateOptionCheckbox(wanted, 34, -176, "By pulsing what drops in the Guide Me window", db.notifyFlash, function(checked)
+		UI.CreateOptionCheckbox(wanted, 34, -200, "By pulsing what drops in the Mini Panel", db.notifyFlash, function(checked)
 			db.notifyFlash = checked
-		end, "Every item that drops gets a pulsing border in the Guide Me window for a few seconds, so you can see what fell. "
-			.. "Not while the window is folded or closed."),
+		end, "Every item that drops gets a pulsing border in the Mini Panel for a few seconds, so you can see what fell. "
+			.. "Not while the Mini Panel is folded or closed."),
 	}
 	local soundOptions = {}
 	for _, sound in ipairs(L.SOUNDS) do
@@ -185,7 +145,7 @@ local function build(page)
 	soundDropdown:SetPoint("LEFT", tellParts[2].label, "RIGHT", 10, 0)
 	UI.AttachHookTooltip(soundDropdown, "Plays it when you pick one, so you can hear it.")
 	wanted.height = function()
-		return db.notifyWanted and 206 or 108
+		return db.notifyWanted and 230 or 132
 	end
 	local clear = UI.CreateButton(wanted, "Clear", 80, 22, function() StaticPopup_Show("WPREPLOOT_CLEAR_WANTED") end,
 		"Unstar everything this character wants. Other characters keep theirs.")
@@ -208,7 +168,7 @@ local function build(page)
 		"Filters, view, columns and their widths, groups and sort go back to how they started. Wanted items stay.")
 	resetButton:SetPoint("TOPLEFT", 10, -30)
 	local resetOptions = UI.CreateButton(reset, "Reset options", 120, 22, function() StaticPopup_Show("WPREPLOOT_RESET_OPTIONS") end,
-		"Every option on this page and the Guide Me window's loot filter go back to their defaults. "
+		"Every option on this page and the Mini Panel's loot filter go back to their defaults. "
 			.. "Wanted items and the Loot tab stay. Reloads your UI.")
 	resetOptions:SetPoint("LEFT", resetButton, "RIGHT", 8, 0)
 
@@ -216,7 +176,6 @@ local function build(page)
 
 	-- stacked top to bottom; reruns when a section grows or shrinks
 	function layout()
-		clickParts(db.clickTarget)
 		for _, check in ipairs(tellParts) do
 			check:SetShown(db.notifyWanted)
 			check.label:SetShown(db.notifyWanted)

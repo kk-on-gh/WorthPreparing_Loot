@@ -628,6 +628,13 @@ function startOver()
 	notify()
 end
 R.StartOver = startOver
+-- Worth Preparing's Start over (the Mini Panel's arrow, /wprep startover) restarts every add-on's run at once
+do
+	local api = L.API()
+	if api and api.startOver and api.RegisterStartOver then
+		api.RegisterStartOver("loot", startOver)
+	end
+end
 
 -- "Ruins of Lordaeron has been reset." comes while you're outside (you can only reset from there), so this
 -- listens all the time; system messages are rare

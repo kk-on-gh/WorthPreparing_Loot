@@ -3,6 +3,9 @@ L.name = ADDON
 
 local NEEDS = "Worth Preparing 0.3 or newer"
 
+-- the two Mini Panel pieces (Panel.lua); Worth Preparing keeps the player's order and hiding by these
+L.BOSS_PIECE, L.LOOT_PIECE = "loot.boss", "loot.list"
+
 local DEFAULTS = {
 	scope = "open",
 	mode = "icons",
@@ -24,14 +27,21 @@ local DEFAULTS = {
 	collapsed = {},
 	portraits = true,
 	unwantOnLoot = true,
+	questStars = true,
 	notifyWanted = true,
 	notifyScreen = false,
 	notifySound = true,
 	notifySoundKey = "reward",
 	notifyChat = true,
 	notifyFlash = true,
-	guidePanel = true,
+	panelWantedSize = 32,
+	panelOtherSize = 22,
 	clickTarget = true,
+	-- a small boss portrait's click: "show" (its loot) or "target"
+	tinyClick = "show",
+	-- the Mini Panel's bosses row: compact (smaller, portraits above the name), and whether it counts kills
+	bossCompact = false,
+	bossCount = true,
 	hideGone = false,
 	shareResets = true,
 	holdKilled = 30,
@@ -78,6 +88,38 @@ end
 -- /ping is newer than some clients
 function L.CanPing()
 	return _G.SLASH_PING1 ~= nil or (C_Ping ~= nil)
+end
+
+-- a crisp 1px edge around an item icon, the icon inset inside it. answers SetShown, SetVertexColor, SetDesaturated
+local EDGE_SIDES = {
+	{ "TOPLEFT", "TOPRIGHT", "SetHeight" },
+	{ "BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight" },
+	{ "TOPLEFT", "BOTTOMLEFT", "SetWidth" },
+	{ "TOPRIGHT", "BOTTOMRIGHT", "SetWidth" },
+}
+local Edge = {}
+for _, method in ipairs({ "SetShown", "SetVertexColor", "SetDesaturated" }) do
+	Edge[method] = function(self, ...)
+		for _, line in ipairs(self.lines) do
+			line[method](line, ...)
+		end
+	end
+end
+
+function L.IconEdge(button, tex)
+	tex:ClearAllPoints()
+	tex:SetPoint("TOPLEFT", 1, -1)
+	tex:SetPoint("BOTTOMRIGHT", -1, 1)
+	local edge = setmetatable({ lines = {} }, { __index = Edge })
+	for i, side in ipairs(EDGE_SIDES) do
+		local line = button:CreateTexture(nil, "OVERLAY", nil, 1)
+		line:SetColorTexture(1, 1, 1)
+		line:SetPoint(side[1])
+		line:SetPoint(side[2])
+		line[side[3]](line, 1)
+		edge.lines[i] = line
+	end
+	return edge
 end
 
 function L.API()
@@ -133,11 +175,14 @@ function L.IsWanted(id)
 	return L.Wanted()[id] ~= nil
 end
 
--- the Guide Me window lists wanted items first, so any change to the stars redraws it
+-- redraw what shows the stars: the Mini Panel and quest rewards
 local function wantedChanged()
 	local api = L.API()
 	if api and api.RefreshGuideWindow then
 		api.RefreshGuideWindow()
+	end
+	if L.db.questStars then
+		L.ApplyQuestStars()
 	end
 end
 
@@ -208,6 +253,8 @@ local bagsReadyAt
 local checkQueued
 -- for /wprep debug
 local bagChecks, lastBagCheck, lastSkip = 0, nil, nil
+-- [itemID] = GetTime() when unstar-on-loot took it off this character's list, this session (IsWanted's grace)
+local gotAt = {}
 
 -- a wanted item you now have more of than when you starred it: you got it
 local function checkBags()
@@ -233,6 +280,7 @@ local function checkBags()
 	end
 	for _, id in ipairs(got) do
 		wanted[id] = nil
+		gotAt[id] = GetTime()
 		local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 		local ok, _, link = pcall(get, id)
 		L.Print("Got " .. ((ok and link) or ("item " .. id)) .. ". Took it off your wanted list.")
@@ -276,6 +324,25 @@ local function queueCheck(delay)
 	C_Timer.After(delay or 0.5, checkBags)
 end
 
+-- for other add-ons, documented in API.md. Read-only, never errors, fine in combat
+WorthPreparingLoot = WorthPreparingLoot or {}
+WorthPreparingLoot.API = {
+	version = 1,
+	-- grace: also true if unstar-on-loot took it off within the last `grace` seconds
+	IsWanted = function(itemID, grace)
+		local id = tonumber(itemID)
+		if not id or not L.db then
+			return false
+		end
+		local ok, wanted = pcall(L.IsWanted, id)
+		if ok and wanted then
+			return true
+		end
+		local at, seconds = gotAt[id], tonumber(grace)
+		return at ~= nil and seconds ~= nil and GetTime() - at <= seconds or false
+	end,
+}
+
 function L.WantedCount()
 	local n = 0
 	for _ in pairs(L.Wanted()) do
@@ -289,14 +356,14 @@ function L.ClearWanted()
 	wantedChanged()
 end
 
--- the Options page and the Guide Me window's filter; everything else in DEFAULTS is the Loot tab's
-local OPTION_KEYS = { "portraits", "banners", "unwantOnLoot", "guidePanel", "liveOnEnter", "panelFilter", "clickTarget", "clickMark",
+-- the Options page and the Mini Panel's filter; everything else in DEFAULTS is the Loot tab's
+local OPTION_KEYS = { "portraits", "banners", "unwantOnLoot", "questStars", "tinyClick", "bossCompact", "bossCount", "liveOnEnter", "panelFilter", "panelWantedSize", "panelOtherSize", "clickTarget", "clickMark",
 	"clickPing", "hideGone", "holdKilled", "shareResets", "notifyWanted", "notifyScreen", "notifySound", "notifySoundKey", "notifyChat",
 	"notifyFlash" }
 
--- view, filters and layout; wanted items, runs and the options stay
+-- view, filters and layout; wanted items, runs, the options and pending upgrade steps stay
 function L.ResetTab()
-	local db, keep = L.db, { wanted = L.db.wanted, runs = L.db.runs }
+	local db, keep = L.db, { wanted = L.db.wanted, runs = L.db.runs, guidePanel = L.db.guidePanel }
 	for _, key in ipairs(OPTION_KEYS) do
 		keep[key] = db[key]
 	end
@@ -315,6 +382,26 @@ function L.ResetOptions()
 		db[key] = nil
 	end
 	fill(db, DEFAULTS)
+	local api = L.API()
+	if api and api.SetGuidePanelShown then
+		api.SetGuidePanelShown(L.BOSS_PIECE, true)
+		api.SetGuidePanelShown(L.LOOT_PIECE, true)
+	end
+	if L.ApplyPanelSizes then
+		L.ApplyPanelSizes()
+	end
+end
+
+-- 0.1.2's "Show loot in the Guide Me window" is now Worth Preparing's switch for each piece
+local function migrateGuidePanel(api)
+	if L.db.guidePanel == nil or not (api and api.SetGuidePanelShown) then
+		return
+	end
+	if L.db.guidePanel == false then
+		api.SetGuidePanelShown(L.BOSS_PIECE, false)
+		api.SetGuidePanelShown(L.LOOT_PIECE, false)
+	end
+	L.db.guidePanel = nil
 end
 
 function L.ResetFilters()
@@ -349,9 +436,28 @@ events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("MODIFIER_STATE_CHANGED")
 events:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" and arg1 == ADDON then
+		-- new since 0.1.2: off for saves that predate it
+		if WorthPreparingLootDB and WorthPreparingLootDB.questStars == nil then
+			WorthPreparingLootDB.questStars = false
+		end
+		local old = WorthPreparingLootDB
+		-- 0.1.2's small portraits targeted while the big one did, else they showed their boss's loot
+		if old and old.tinyClick == nil then
+			old.tinyClick = old.clickTarget == false and "show" or "target"
+		end
+		-- 0.1.2's bosses row was the compact one; 0.2 test builds saved a size
+		if old and old.bossCompact == nil then
+			old.bossCompact = old.bossSize == nil or old.bossSize == "compact"
+		end
+		if old then
+			old.bossSize = nil
+		end
 		WorthPreparingLootDB = WorthPreparingLootDB or {}
 		fill(WorthPreparingLootDB, DEFAULTS)
 		L.db = WorthPreparingLootDB
+		if L.ApplyPanelSizes then
+			L.ApplyPanelSizes()
+		end
 		local known = false
 		for _, sound in ipairs(L.SOUNDS) do
 			known = known or sound.key == L.db.notifySoundKey
@@ -361,10 +467,15 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		end
 		L.ApplyUnwant()
 	elseif event == "PLAYER_LOGIN" then
-		if not L.API() then
+		L.ApplyQuestStars()
+		local api = L.API()
+		migrateGuidePanel(api)
+		if not api then
 			L.Print("needs " .. NEEDS .. ". The Loot tab is off until Worth Preparing is updated.")
 		elseif not L.registered then
 			L.Print("couldn't add its tab to Worth Preparing. /wprep debug shows more.")
+		elseif not L.panelPieces then
+			L.Print("update Worth Preparing to 0.5 or newer to see each boss and its loot inside dungeons. The Loot tab works as usual.")
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		bagsReadyAt = GetTime() + BAGS_SETTLE_SECONDS

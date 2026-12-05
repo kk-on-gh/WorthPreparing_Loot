@@ -24,7 +24,7 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 * **Browse:** every boss, rare spawn and trash drop, plus quest rewards, for one dungeon, the ones around your level, the ones you're ready to run, or all of them.
 * **Want it? Star it.** Your stars are your wish list, kept per character.
-* **Inside:** Guide Me's small window shows the next boss and what it drops, your wanted items first.
+* **Inside:** Worth Preparing's Mini Panel shows the next boss and what it drops, your wanted items first.
 * **When it drops,** you'll know. Once it's in your bags, the star clears itself.
 
 ## What it does
@@ -56,7 +56,7 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 ![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/Screenshots/wanted.png)
 
-* When something you want drops, you're told once: a sound (five to pick from), a chat line, and a pulse on the item in the Guide Me window. A message in the middle of the screen can join them. Each one can be turned on or off.
+* When something you want drops, you're told once: a sound (five to pick from), a chat line, and a pulse on the item in the Mini Panel. A message in the middle of the screen can join them. Each one can be turned on or off.
 * It counts the drop when the item is up for a roll, on a corpse you open, or, if you missed both, when someone gets it.
 * Once a wanted item lands in your bags (looted, a quest reward, bought or made), its star clears itself, with a line in chat saying so.
 
@@ -64,13 +64,13 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 ![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/gifs/inside.gif)
 
-* Guide Me's small window (the one that pauses while you're inside) shows the next boss and what it drops, your wanted items first. Its Filter button picks what else shows. Closed it? "Show loot window" on the Loot tab brings it back.
+* Worth Preparing's Mini Panel (Guide Me's small window, which pauses while you're inside) shows the next boss and what it drops, your wanted items first. The bosses and their loot are two pieces you can hide or move on their own, and you pick how big the loot icons are and whether the bosses row is compact. Its Filter button picks what else shows. Closed it? "Show Mini Panel" on the Loot tab brings it back.
 * It follows the boss you target, then Forever Dungeon Routes' route if you have it, then the journal's order.
-* A row of tiny portraits shows every boss and rare, crossed off as they fall, with a green check once they're all down. Use the arrows to step through their loot.
+* A row of tiny portraits shows every boss and rare, crossed off as they fall, with a green check once they're all down. Click one to see its loot (or set it to target that boss, with arrows to step through the loot).
 * A boss you just killed stays up for a bit, so you can see what it dropped.
 * Click the boss's portrait to target it, and if you like, mark it and ping it for your group.
 * **Live** turns the Loot tab to the dungeon you're in, with the bosses you've killed and what they dropped (and who got it). It turns on as you go in, and a click turns it off.
-* A new run starts on its own: when you reset the dungeon, when someone in your group who also has Loot does, when you come back more than 30 minutes after leaving, or when you pull a boss that was already down. "Start over" in the Filter menu does it by hand.
+* A new run starts on its own: when you reset the dungeon, when someone in your group who also has Loot does, when you come back more than 30 minutes after leaving, or when you pull a boss that was already down. The arrow at the top left of the Mini Panel's title bar starts over by hand.
 
 **Everything else**
 

@@ -12,7 +12,6 @@ local LINE_H, CARD_H, CARD_MIN_W, CARD_GAP = 60, 52, 210, 6
 local ITEM_MIN_W, COL_MIN_W = 140, 30
 local CIRCLE = "Interface\\AddOns\\WorthPreparing\\Media\\Circle.png"
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local ICON_BORDER = "Interface\\Common\\WhiteIconFrame"
 -- the client draws a boss portrait blank until the model has loaded
 local PORTRAIT_LOAD_SECONDS = 3
 
@@ -755,9 +754,10 @@ local function createRow(i)
 
 	row.star = createStar(row, 14)
 	row.star:SetPoint("LEFT", 4, 0)
-	row.iconButton = createIconButton(row, 16)
+	row.iconButton = createIconButton(row, 18)
 	row.iconButton:SetPoint("LEFT", 22, 0)
 	row.icon = row.iconButton
+	row.border = L.IconEdge(row.iconButton, row.iconButton.tex)
 	row.name = Skin.Text(row, "ARTWORK", "GameFontHighlight")
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 	row.name:SetJustifyH("LEFT")
@@ -870,8 +870,11 @@ local function fillItemRow(row, data, index)
 	end
 	paintStar(row.star, L.IsWanted(item.id))
 	row.iconButton.tex:SetTexture(D.Icon(item.id))
+	local r, g, b = qualityColor(item.quality)
+	row.border:SetShown(item.quality >= 2)
+	row.border:SetVertexColor(r, g, b)
 	row.name:SetText(item.name)
-	row.name:SetTextColor(qualityColor(item.quality))
+	row.name:SetTextColor(r, g, b)
 	local info = D.Details(item.id)
 	local cells = row.cells
 	cells.slot:SetText(item.slotText or D.SlotLabel(item.slot))
@@ -898,6 +901,7 @@ local function fillItemRow(row, data, index)
 	end
 	row:SetAlpha(dimmed and GONE_ALPHA or 1)
 	row.iconButton.tex:SetDesaturated(dimmed)
+	row.border:SetDesaturated(dimmed)
 	if dimmed then
 		row.name:SetTextColor(GONE_TEXT[1], GONE_TEXT[2], GONE_TEXT[3])
 	end
@@ -978,9 +982,7 @@ local function createCard(line, j)
 	card.iconButton = createIconButton(card, 40)
 	card.iconButton:SetPoint("LEFT", 6, 0)
 	card.icon = card.iconButton
-	card.border = card.iconButton:CreateTexture(nil, "OVERLAY")
-	card.border:SetAllPoints()
-	card.border:SetTexture(ICON_BORDER)
+	card.border = L.IconEdge(card.iconButton, card.iconButton.tex)
 	card.star = createStar(card, 18)
 	card.star:SetPoint("TOPRIGHT", -4, -4)
 
@@ -1827,10 +1829,10 @@ local function build(content)
 	end, "Show everything again. Keeps your search, groups, columns and sort.")
 	resetButton:SetPoint("TOPRIGHT", 0, -30)
 
-	windowButton = UI.CreateButton(pane, "Show loot window", 120, 22, function()
+	windowButton = UI.CreateButton(pane, "Show Mini Panel", 120, 22, function()
 		API.ShowGuideWindow()
 		L.Render()
-	end, "Brings back Guide Me's small window with this dungeon's loot. You closed it for this visit.")
+	end, "Brings back the Mini Panel with this dungeon's bosses and loot. You closed it for this visit.")
 	windowButton:Hide()
 
 	box = CreateFrame("Frame", nil, pane, "BackdropTemplate")

@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.2] - 2026-12-05
+
+### Highlights
+- Inside a dungeon, the bosses and their loot are two pieces of Worth Preparing's new Mini Panel, with their settings right where you arrange them.
+- Bigger boss portraits, and every boss fits: the small portraits wrap instead of dropping off the end.
+- Start over now restarts every add-on that tracks your run, from the Mini Panel's title bar.
+- A star marks the quest rewards you want.
+
+### Added
+- A star marks the quest rewards you want, when you accept or hand in a quest and in your quest log and map, so you know which one to pick. If you already had Loot, it starts off: turn it on under Options, Loot, Wanted items.
+- List view's item icons have a border in the item's quality color, like the cards in Icons view.
+- The bosses row has bigger portraits, with a Compact checkbox for the smaller one from before: in Worth Preparing's Options, Mini Panel, click the bosses. If you already had Loot, you keep Compact.
+- Pick what clicking a small boss portrait does: show that boss's loot, or target it (Worth Preparing's Options, Mini Panel, click the bosses). Showing the loot hides the arrows, since the portraits do the same job. New installs show the loot; if you already had Loot, it keeps doing what it did.
+- Turn off the bosses row's count of bosses killed ("1 of 10 down"): Bosses killed, in the same place.
+- Worth Preparing: Runs can see which drops you had starred, so it can mark the ones you wanted (for add-on authors: API.md).
+- Pick how big the Mini Panel's loot icons are, wanted items and other drops each on their own: in Worth Preparing's Options, Mini Panel, click the loot.
+
+### Changed
+- Guide Me's small window is now called the Mini Panel, and Loot shows two pieces in it: the bosses, and the boss's loot. Each can be hidden on its own, and Worth Preparing's Options, Mini Panel, moves them around among other add-ons' pieces.
+- The arrows that step through the bosses sit in the bosses' row, and the loot has its own heading with Filter and Open, so the button bar along the bottom is gone.
+- The loot has room for a row of wanted items and a row of other drops at the icon sizes you pick, so the Mini Panel grows to fit them.
+- While the bosses row shows, the loot drops its "Loot from" line, so the list starts one line higher.
+- The boss's portrait click, marker and ping moved to Worth Preparing's Options, Mini Panel: click the bosses to see them.
+- If you had turned off "Show loot in the Guide Me window", Loot's pieces start hidden.
+- Start over moved to the Mini Panel's title bar (the arrow, top left), and it now restarts every add-on that tracks your run at once.
+- Loot inside dungeons needs Worth Preparing 0.5 or newer. With an older one, the Loot tab still works and Loot asks you to update.
+
+### Fixed
+- Item icons have a clean, sharp border in their quality color, and the icon no longer pokes out past it.
+- Small boss portraits that didn't fit across the bosses row were left out. They now wrap onto more lines, and the row grows to fit.
+
 ## [0.1.2] - 2026-12-01
 
 ### Added

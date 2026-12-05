@@ -45,8 +45,8 @@ local WANT = {
 	tab = "loot", target = "loot.star", side = "right", also = "loot.wanted", alsoSide = "below",
 	title = "Want it? Star it",
 	text = "Click an item's star (or right-click it, Want this) and Loot keeps watch for you:\n\n"
-		.. "- Inside that dungeon, the Guide Me window puts it first under its boss.\n"
-		.. "- When it drops, you're told: a sound, a chat line, and it pulses in the Guide Me window.\n"
+		.. "- Inside that dungeon, the Mini Panel puts it first in its boss's loot.\n"
+		.. "- When it drops, you're told: a sound, a chat line, and it pulses in the Mini Panel.\n"
 		.. "- Once it's in your bags, its star clears itself.\n\n"
 		.. "\"Wanted only\" lists just your stars: your wish list. Stars are kept per character.",
 }
@@ -65,18 +65,35 @@ local VIEW = {
 		.. "View picks the groups, columns and sort order.",
 }
 
+local PIECES = "Inside a dungeon, Loot adds two pieces to the Mini Panel: the bosses, crossed off as they fall, and "
+	.. "what the one shown drops, your wanted items first. It shows the boss you target, else the next one along.\n\n"
+	.. "Click a small portrait to see that boss's loot, or the big one to target it."
+local LIVE = "\n\nOn the Loot tab, Live shows the dungeon you're in, with what's dropped so far."
+
+local function hasPieces()
+	return L.panelPieces == true
+end
+
+-- in Worth Preparing's tour, right after its own Mini Panel step (arranging, Start over)
 local INSIDE = {
-	tab = "options", page = "loot", box = "In dungeons", side = "below",
+	tab = "options", box = "Mini Panel", side = "below", also = "loot.pieces", alsoSide = "left", when = hasPieces,
+	title = "Loot in the Mini Panel",
+	text = PIECES .. " Click either piece here for its settings." .. LIVE,
+}
+
+-- Loot's own tour has no Mini Panel step before it
+local INSIDE_INTRO = {
+	tab = "options", box = "Mini Panel", side = "below", also = "loot.pieces", alsoSide = "left", when = hasPieces,
 	title = "Inside a dungeon",
-	text = "Guide Me's small window shows the next boss and what it drops, your wanted items first. Its portraits "
-		.. "cross off each boss as it falls; click one to target that boss, and the arrows step through their loot.\n\n"
-		.. "Live turns the Loot tab to the dungeon you're in, with the bosses you've killed and what they dropped.",
+	text = PIECES .. " Here, drag the pieces into the order you like and click one for its settings."
+		.. (API.startOver and " The arrow at the panel's top left starts the run over, for a reset Loot didn't notice." or "")
+		.. LIVE,
 }
 
 local TOLD = {
 	tab = "options", page = "loot", box = "Wanted items", side = "below",
 	title = "When it drops",
-	text = "Pick how you're told: a sound (five to choose from), a chat line, a pulse in the Guide Me window, and a "
+	text = "Pick how you're told: a sound (five to choose from), a chat line, a pulse in the Mini Panel, and a "
 		.. "message in the middle of the screen if you like.\n\n"
 		.. "It tells you once per drop: when it's up for a roll or on a corpse you open, or when someone gets it.",
 }
@@ -91,7 +108,7 @@ local INTRO = {
 		text = "A quick look at what Loot adds to Worth Preparing: every dungeon's loot, and a wish list that keeps "
 			.. "watch while you run.\n\nLeave any time with the X or Escape.",
 	},
-	LOOT, WHICH, SEARCH, FIND, WANT, WISHLIST, VIEW, INSIDE, TOLD,
+	LOOT, WHICH, SEARCH, FIND, WANT, WISHLIST, VIEW, INSIDE_INTRO, TOLD,
 	{
 		tab = "loot",
 		title = "That's Loot",
