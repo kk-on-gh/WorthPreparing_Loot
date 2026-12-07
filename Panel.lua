@@ -603,7 +603,7 @@ end
 
 local function filterMenu(owner)
 	local f = L.db.panelFilter
-	Skin.ContextMenu(owner, function(_, root)
+	L.ToggleMenu(owner, function(_, root)
 		root:CreateTitle("Show")
 		root:CreateCheckbox("Other drops, not just wanted ones", function() return f.other end, function()
 			f.other = not f.other

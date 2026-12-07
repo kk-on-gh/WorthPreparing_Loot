@@ -48,7 +48,8 @@ local WANT = {
 		.. "- Inside that dungeon, the Mini Panel puts it first in its boss's loot.\n"
 		.. "- When it drops, you're told: a sound, a chat line, and it pulses in the Mini Panel.\n"
 		.. "- Once it's in your bags, its star clears itself.\n\n"
-		.. "\"Wanted only\" lists just your stars: your wish list. Stars are kept per character.",
+		.. "\"Wanted only\" lists just your stars: your wish list. Stars are kept per character"
+		.. (API.ViewingCharacter and ": pick another one at the top right to star items for them." or "."),
 }
 
 local WISHLIST = {
@@ -120,3 +121,23 @@ API.RegisterChangelog({ id = "loot", label = "Loot", addon = ADDON, entries = L.
 API.AddTourSteps("basics", BASICS, "about.tours")
 API.RegisterTour("loot:intro", INTRO, true)
 API.RegisterTour("loot:v0.1", INTRO)
+
+-- what's new, from 0.2.1's patch notes in About
+API.RegisterTour("loot:v0.2.1", {
+	{
+		tab = "loot", target = "viewing", side = "below",
+		when = function() return API.ViewingCharacter ~= nil end,
+		title = "What's new in Loot 0.2.1",
+		text = "Stars go to the character you're viewing. Pick another one here, or click their cell on the Roster tab, "
+			.. "and the Loot tab answers for them: their stars, \"Wanted only\", \"Usable by: Me\", the dungeons around "
+			.. "their level and the ones they're ready to run.\n\nThe footer says whose stars you're setting. Live, the Mini Panel "
+			.. "and drop alerts stay with the character you're playing.",
+	},
+	{
+		tab = "loot", target = "loot.usable", side = "below",
+		title = "Fade instead of hide",
+		text = "Usable by can keep what they can't use on the list, faded, with the reason in red: an armor or weapon type, "
+			.. "or a profession they don't have.\n\nPick Me or a class, then \"Fade them\" in the same menu. "
+			.. "Starred items never fade.",
+	},
+})

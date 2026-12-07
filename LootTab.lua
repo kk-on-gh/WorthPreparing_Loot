@@ -71,7 +71,7 @@ for i, t in ipairs(D.TYPES) do
 end
 
 local pane, scopeDropdown, dungeonDropdown, search, viewButton, listButton, iconButton, liveButton
-local box, scroll, child, headerBar, footer, hint, empty, resetButton, wantedCheck, windowButton
+local box, scroll, child, headerBar, footer, starsNote, hint, empty, resetButton, wantedCheck, windowButton
 local menuButtons, headerButtons, handles = {}, {}, {}
 local rows, lines = {}, {}
 local groups, flat, parents = nil, {}, {}
@@ -91,9 +91,24 @@ local live = false
 local KILLED_COLOR, DROPPED_COLOR = { 1, 0.35, 0.3 }, { 0.35, 0.9, 0.45 }
 -- a killed boss's loot that didn't drop: faint, grey and colorless, so what did drop stands out
 local GONE_ALPHA, GONE_TEXT = 0.25, { 0.5, 0.5, 0.5 }
+local FADE_ALPHA, CANT = 0.25, { 1, 0.35, 0.3 }
+-- [item] = "cant" (the class can't use it) or "armor" (not its best armor): kept by "Usable by" set to fade
+local faded = {}
 
+-- the character Worth Preparing's picker is on, nil for the one playing (0.5.1's API)
+local function viewed()
+	local v = API.ViewingCharacter and API.ViewingCharacter()
+	return type(v) == "table" and v.key and v or nil
+end
+
+local function viewKey()
+	local v = viewed()
+	return v and v.key
+end
+
+-- Live is the run you're in, so only for the character playing
 local function liveNow()
-	return live and L.Run.Inside()
+	return live and L.Run.Inside() and not viewed()
 end
 
 -- killed this run, when Live is showing that boss's dungeon
@@ -140,9 +155,19 @@ local function classText(class)
 	return c and UI.ColorText(className(class), { c.r, c.g, c.b }) or className(class)
 end
 
+-- class, level and faction of the character viewed
 local function me()
+	local v = viewed()
+	if v then
+		return v.class, v.level or API.PlayerLevel(), v.faction
+	end
 	local _, class = UnitClass("player")
 	return class, API.PlayerLevel(), UnitFactionGroup("player")
+end
+
+local function viewedName(v)
+	local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[v.class]
+	return c and UI.ColorText(v.name or "?", { c.r, c.g, c.b }) or (v.name or "?")
 end
 
 local function dungeonInfo()
@@ -163,22 +188,24 @@ local function scopeDungeons()
 		local name = API.SelectedDungeon()
 		return name and { name } or {}
 	end
-	local list, level = {}, API.PlayerLevel()
+	local _, level = me()
+	local list, key = {}, viewKey()
 	local ready = db.scope == "ready" and API.Verdict
 	for _, d in ipairs(API.Dungeons()) do
-		if (ready and API.Verdict(d.name) == "ready") or (not ready and (db.scope == "all" or API.IsAroundLevel(d.name, level))) then
+		if (ready and API.Verdict(d.name, key) == "ready") or (not ready and (db.scope == "all" or API.IsAroundLevel(d.name, level))) then
 			list[#list + 1] = d.name
 		end
 	end
 	return list
 end
 
--- who "Usable by" filters for: class, level and professions only count for the character you're on
+-- who "Usable by" filters for: class, level and professions only count for "Me" (the character viewed)
 local function chosenClass()
 	local db = L.db
 	if db.usable == "me" then
 		local class, level = me()
-		return class, level, D.MyProfessions()
+		local key = viewKey()
+		return class, level, key and L.db.professions[key] or not key and D.MyProfessions() or nil
 	elseif db.usable ~= "anyone" then
 		return db.usable, nil, nil
 	end
@@ -238,11 +265,12 @@ local function passes(item, anyOf, who, level, faction)
 		end
 	end
 	if who.class then
-		if not D.Usable(item, who.class, who.level, who.professions) then
-			return false
-		end
-		if db.bestArmor and not D.IsBestArmor(item, who.class, who.level) then
-			return false
+		local cant = not D.Usable(item, who.class, who.level, who.professions)
+		if cant or (db.bestArmor and not D.IsBestArmor(item, who.class, who.level)) then
+			if db.usableRest ~= "fade" then
+				return false
+			end
+			faded[item] = cant and "cant" or "armor"
 		end
 	end
 	if db.hideAboveLevel then
@@ -251,7 +279,7 @@ local function passes(item, anyOf, who, level, faction)
 			return false
 		end
 	end
-	if db.wantedOnly and not L.IsWanted(item.id) then
+	if db.wantedOnly and not L.IsWanted(item.id, viewKey()) then
 		return false
 	end
 	if #anyOf == 0 then
@@ -350,6 +378,7 @@ local function rebuild()
 		end
 	end
 	local class, classLevel, professions = chosenClass()
+	faded = {}
 	local who = { class = class, level = classLevel, professions = professions }
 	local _, level, faction = me()
 	local items = {}
@@ -541,17 +570,33 @@ local function fromText(item)
 	if item.kind == "quest" then
 		return "Quest: " .. tostring(item.from) .. (item.choice and ", pick one" or "")
 	elseif item.kind == "trash" then
-		return item.mob or "Any trash"
+		return item.mob or ("Any trash" .. (item.dropNote and (", " .. item.dropNote) or ""))
 	elseif item.kind == "rare" then
 		return tostring(item.from) .. " (rare)"
 	end
 	return item.from or ""
 end
 
+local function typeText(item)
+	return item.typeText or (item.type ~= "none" and D.TypeLabel(item.type) or nil)
+end
+
+-- the type in red when the class "Usable by" names can't use it (the slot when it has no type)
 local function slotTypeText(item)
-	local slot = item.slotText or D.SlotLabel(item.slot)
-	local kind = item.typeText or (item.type ~= "none" and D.TypeLabel(item.type) or nil)
+	local slot, kind = item.slotText or D.SlotLabel(item.slot), typeText(item)
+	if faded[item] == "cant" then
+		if kind then
+			kind = UI.ColorText(kind, CANT)
+		else
+			slot = UI.ColorText(slot, CANT)
+		end
+	end
 	return kind and (slot .. ", " .. kind) or slot
+end
+
+-- faded by "Usable by", unless it's starred
+local function fadedOut(item)
+	return faded[item] ~= nil and not L.IsWanted(item.id, viewKey())
 end
 
 local function showTooltip(owner)
@@ -587,8 +632,10 @@ end
 local function itemMenu(owner, item)
 	Skin.ContextMenu(owner, function(_, root)
 		root:CreateTitle(item.name)
-		root:CreateButton(L.IsWanted(item.id) and "Don't want this" or "Want this", function()
-			L.SetWanted(item.id, not L.IsWanted(item.id))
+		local key, v = viewKey(), viewed()
+		local whose = v and (" for " .. viewedName(v)) or ""
+		root:CreateButton((L.IsWanted(item.id, key) and "Don't want this" or "Want this") .. whose, function()
+			L.SetWanted(item.id, not L.IsWanted(item.id, key), key)
 			changed()
 		end)
 		root:CreateButton("Link in chat", function() insertLink(linkFor(item)) end)
@@ -658,11 +705,13 @@ local function createStar(parent, size)
 	star:SetScript("OnClick", function()
 		local item = parent.item or (parent.iconButton and parent.iconButton.item)
 		if item then
-			L.SetWanted(item.id, not L.IsWanted(item.id))
+			local key = viewKey()
+			L.SetWanted(item.id, not L.IsWanted(item.id, key), key)
 			changed()
 		end
 	end)
-	UI.AttachTooltip(star, "Want it: mark it to find again. \"Wanted only\" lists just these. Kept per character.")
+	UI.AttachTooltip(star, "Want it: mark it to find again. \"Wanted only\" lists just these. Kept per character"
+		.. (API.ViewingCharacter and ", for the one picked at the top right." or "."))
 	return star
 end
 
@@ -868,7 +917,7 @@ local function fillItemRow(row, data, index)
 		placeCells(row, row.cells, row.name)
 		row.layout = layout
 	end
-	paintStar(row.star, L.IsWanted(item.id))
+	paintStar(row.star, L.IsWanted(item.id, viewKey()))
 	row.iconButton.tex:SetTexture(D.Icon(item.id))
 	local r, g, b = qualityColor(item.quality)
 	row.border:SetShown(item.quality >= 2)
@@ -877,11 +926,18 @@ local function fillItemRow(row, data, index)
 	row.name:SetTextColor(r, g, b)
 	local info = D.Details(item.id)
 	local cells = row.cells
+	local kind, cant = typeText(item), faded[item] == "cant"
 	cells.slot:SetText(item.slotText or D.SlotLabel(item.slot))
-	cells.type:SetText(item.typeText or (item.type ~= "none" and D.TypeLabel(item.type) or ""))
+	cells.slot:SetTextColor(1, 1, 1)
+	cells.type:SetText(kind or "")
+	cells.type:SetTextColor(1, 1, 1)
+	if cant then
+		local cell = kind and cells.type or cells.slot
+		cell:SetTextColor(CANT[1], CANT[2], CANT[3])
+	end
 	local req = info and info.req
 	cells.req:SetText(req and req > 1 and tostring(req) or "")
-	if req and req > API.PlayerLevel() then
+	if req and req > select(2, me()) then
 		cells.req:SetTextColor(1, 0.35, 0.3)
 	else
 		cells.req:SetTextColor(1, 1, 1)
@@ -899,10 +955,11 @@ local function fillItemRow(row, data, index)
 			dimmed = true
 		end
 	end
-	row:SetAlpha(dimmed and GONE_ALPHA or 1)
-	row.iconButton.tex:SetDesaturated(dimmed)
-	row.border:SetDesaturated(dimmed)
-	if dimmed then
+	local fade = not dimmed and fadedOut(item)
+	row:SetAlpha(dimmed and GONE_ALPHA or fade and FADE_ALPHA or 1)
+	row.iconButton.tex:SetDesaturated(dimmed or fade)
+	row.border:SetDesaturated(dimmed or fade)
+	if dimmed or fade then
 		row.name:SetTextColor(GONE_TEXT[1], GONE_TEXT[2], GONE_TEXT[3])
 	end
 end
@@ -1017,15 +1074,17 @@ local function fillCard(card, item)
 	local r, g, b = qualityColor(item.quality)
 	card.border:SetShown(item.quality >= 2)
 	card.border:SetVertexColor(r, g, b)
-	paintStar(card.star, L.IsWanted(item.id))
+	paintStar(card.star, L.IsWanted(item.id, viewKey()))
 	card.name:SetText(item.name)
 	card.name:SetTextColor(r, g, b)
-	-- trash: which mob is the useful bit; the item's tooltip already has its slot and type
-	local sub = item.kind == "trash" and (item.mob or "Any trash") or slotTypeText(item)
+	local sub = slotTypeText(item)
 	local info = D.Details(item.id)
 	if info and info.req and info.req > 1 then
 		local need = "Level " .. info.req
-		sub = sub .. "  " .. (info.req > API.PlayerLevel() and UI.ColorText(need, { 1, 0.35, 0.3 }) or need)
+		sub = sub .. "  " .. (info.req > select(2, me()) and UI.ColorText(need, { 1, 0.35, 0.3 }) or need)
+	end
+	if item.kind == "trash" and (item.mob or item.dropNote) then
+		sub = sub .. "  " .. (item.mob and ("from " .. item.mob) or item.dropNote)
 	end
 	local dimmed = false
 	if killedLive(item.group, item.dungeon) then
@@ -1037,10 +1096,11 @@ local function fillCard(card, item)
 		end
 	end
 	card.sub:SetText(sub)
-	card:SetAlpha(dimmed and GONE_ALPHA or 1)
-	card.iconButton.tex:SetDesaturated(dimmed)
-	card.border:SetDesaturated(dimmed)
-	if dimmed then
+	local fade = not dimmed and fadedOut(item)
+	card:SetAlpha(dimmed and GONE_ALPHA or fade and FADE_ALPHA or 1)
+	card.iconButton.tex:SetDesaturated(dimmed or fade)
+	card.border:SetDesaturated(dimmed or fade)
+	if dimmed or fade then
 		card.name:SetTextColor(GONE_TEXT[1], GONE_TEXT[2], GONE_TEXT[3])
 	end
 end
@@ -1360,8 +1420,9 @@ local function updateControls()
 		menuButtons[key]:SetText(spec[1] .. (n > 0 and (" (" .. n .. " off)") or ""))
 		sizeToText(menuButtons[key])
 	end
-	local usable = db.usable == "anyone" and "Anyone" or db.usable == "me" and "Me" or className(db.usable)
-	menuButtons.usable:SetText("Usable by: " .. usable)
+	local v = viewed()
+	local usable = db.usable == "anyone" and "Anyone" or db.usable == "me" and (v and viewedName(v) or "Me") or className(db.usable)
+	menuButtons.usable:SetText("Usable by: " .. usable .. ((db.usable ~= "anyone" and db.usableRest == "fade") and " (fade)" or ""))
 	sizeToText(menuButtons.usable)
 	wantedCheck:SetChecked(db.wantedOnly)
 	resetButton:SetShown(L.FiltersActive())
@@ -1373,7 +1434,7 @@ local function updateControls()
 		windowButton:SetPoint("TOPRIGHT", 0, -30)
 	end
 	-- inside: the Live switch first; on, it stands in for the dungeon pickers
-	local inside = L.Run.Inside()
+	local inside = L.Run.Inside() and not v
 	liveButton:SetShown(inside)
 	paintLive(liveNow())
 	scopeDropdown:SetPoint("TOPLEFT", inside and 62 or 0, -2)
@@ -1393,6 +1454,7 @@ local function updateControls()
 end
 
 local function updateFooter()
+	local v = viewed()
 	local where
 	if liveNow() then
 		local down, total = L.Run.KilledCount()
@@ -1400,18 +1462,33 @@ local function updateFooter()
 	elseif L.db.scope == "open" then
 		where = dungeonCount > 0 and API.SelectedDungeon() or nil
 	elseif L.db.scope == "level" then
-		where = dungeonCount .. " dungeon" .. (dungeonCount == 1 and "" or "s") .. " around your level"
+		where = dungeonCount .. " dungeon" .. (dungeonCount == 1 and "" or "s") .. " around " .. (v and (viewedName(v) .. "'s") or "your") .. " level"
 	elseif L.db.scope == "ready" then
-		where = dungeonCount > 0 and (dungeonCount .. " dungeon" .. (dungeonCount == 1 and "" or "s") .. " you're ready to run") or nil
+		where = dungeonCount > 0 and (dungeonCount .. " dungeon" .. (dungeonCount == 1 and "" or "s")
+			.. (v and (" " .. viewedName(v) .. " is") or " you're") .. " ready to run") or nil
 	else
 		where = "all " .. dungeonCount .. " dungeons"
 	end
 	if not where then
 		footer:SetText("")
-		return
+	else
+		local text = shownCount == totalCount and (totalCount .. " items") or ("Showing " .. shownCount .. " of " .. totalCount .. " items")
+		footer:SetText(text .. " in " .. where .. (v and "." or ""))
 	end
-	local text = shownCount == totalCount and (totalCount .. " items") or ("Showing " .. shownCount .. " of " .. totalCount .. " items")
-	footer:SetText(text .. " in " .. where)
+	starsNote:SetText(v and ("Stars here are " .. viewedName(v) .. "'s.") or "")
+	starsNote:SetShown(v ~= nil)
+	local bad = UI.COLORS and UI.COLORS.bad or { 1, 0.35, 0.3 }
+	starsNote:SetTextColor(bad[1], bad[2], bad[3])
+	if v and not starsNote.pulse:IsPlaying() then
+		starsNote.pulse:Play()
+	elseif not v then
+		starsNote.pulse:Stop()
+		starsNote:SetAlpha(1)
+	end
+	-- the hint gives way when both don't fit
+	local width = tonumber(pane:GetWidth()) or 0
+	local used = footer:GetStringWidth() + (v and (starsNote:GetStringWidth() + 4) or 0)
+	hint:SetShown(width <= 0 or used + hint:GetStringWidth() + 16 <= width)
 end
 
 local function updateEmpty()
@@ -1421,7 +1498,8 @@ local function updateEmpty()
 	elseif L.db.scope == "open" and dungeonCount == 0 then
 		message = "Pick a dungeon above, or open one in the Dungeons tab."
 	elseif L.db.scope == "ready" and dungeonCount == 0 and not liveNow() then
-		message = "You're not ready for any dungeon yet. The Dungeons tab shows what each one still needs."
+		local v = viewed()
+		message = (v and (viewedName(v) .. " isn't") or "You're not") .. " ready for any dungeon yet. The Dungeons tab shows what each one still needs."
 	elseif totalCount == 0 then
 		message = "DungeonJournal lists no loot here."
 	elseif shownCount == 0 then
@@ -1540,7 +1618,7 @@ end
 
 -- checkboxes over one "hidden" set; shift-click shows only that one
 local function filterMenu(owner, title, entries, hidden, counts)
-	Skin.ContextMenu(owner, function(_, root)
+	L.ToggleMenu(owner, function(_, root)
 		root:CreateTitle(title)
 		root:CreateButton("Show all", function()
 			clear(hidden)
@@ -1591,38 +1669,61 @@ local function qualityEntries()
 	return list
 end
 
+-- stays open while you change several things; picking Anyone or someone reopens it, since that adds or drops a section
 local function usableMenu(owner)
 	local db = L.db
-	Skin.ContextMenu(owner, function(_, root)
+	local stay = MenuResponse and MenuResponse.Refresh
+	L.ToggleMenu(owner, function(_, root)
 		root:CreateTitle("Usable by")
 		local function radio(label, value)
 			root:CreateRadio(label, function() return db.usable == value end, function()
+				local reshaped = (db.usable == "anyone") ~= (value == "anyone")
 				db.usable = value
 				changed()
+				if reshaped and stay then
+					C_Timer.After(0, function()
+						usableMenu(owner)
+					end)
+					return MenuResponse.CloseAll
+				end
+				return stay
 			end)
 		end
 		radio("Anyone", "anyone")
 		local class, level = me()
-		radio("Me (" .. classText(class or "WARRIOR") .. ", " .. level .. ")", "me")
+		local v = viewed()
+		radio((v and viewedName(v) or "Me") .. " (" .. classText(class or "WARRIOR") .. ", " .. level .. ")", "me")
 		root:CreateTitle("A class")
 		for _, c in ipairs(D.CLASSES) do
 			radio(classText(c), c)
+		end
+		if db.usable ~= "anyone" then
+			root:CreateTitle("Items they can't use")
+			for _, r in ipairs({ { "Hide them", "hide" }, { "Fade them", "fade" } }) do
+				root:CreateRadio(r[1], function() return db.usableRest == r[2] end, function()
+					db.usableRest = r[2]
+					changed()
+					return stay
+				end)
+			end
 		end
 		root:CreateDivider()
 		root:CreateCheckbox("Only their best armor type", function() return db.bestArmor end, function()
 			db.bestArmor = not db.bestArmor
 			changed()
+			return stay
 		end)
 		root:CreateCheckbox("Hide items above my level", function() return db.hideAboveLevel end, function()
 			db.hideAboveLevel = not db.hideAboveLevel
 			changed()
+			return stay
 		end)
 	end)
 end
 
 local function sourceMenu(owner)
 	local db = L.db
-	Skin.ContextMenu(owner, function(_, root)
+	L.ToggleMenu(owner, function(_, root)
 		root:CreateTitle("From")
 		for _, s in ipairs(D.SOURCES) do
 			local label = s.label .. "  " .. UI.ColorText(tostring(present.kind[s.key] or 0), DIM)
@@ -1645,7 +1746,7 @@ end
 
 local function viewMenu(owner)
 	local db = L.db
-	Skin.ContextMenu(owner, function(_, root)
+	L.ToggleMenu(owner, function(_, root)
 		root:CreateTitle("Group")
 		for _, g in ipairs(GROUPS) do
 			root:CreateRadio(g.text, function() return db.group == g.value end, function()
@@ -1799,7 +1900,9 @@ local function build(content)
 		type = "Armor, weapon and recipe types. Shift-click one to list only that.",
 		quality = "Shift-click one to list only that.",
 		source = "Bosses, rares, trash and quest rewards.",
-		usable = "Only what a class can learn to use. \"Me\" also counts your level (mail and plate at 40) and only lists recipes for professions you have.",
+		usable = "Only what a class can learn to use. \"Me\" also counts your level (mail and plate at 40) and only lists recipes for professions you have."
+			.. " Pick \"Fade them\" in this menu to keep the rest listed but faded, with what they can't use in red."
+			.. (API.ViewingCharacter and " While you view another character, \"Me\" is them." or ""),
 	}
 	local prev
 	for _, f in ipairs(filters) do
@@ -1875,6 +1978,18 @@ local function build(content)
 
 	footer = UI.CreateLabel(pane, "", "GameFontDisableSmall")
 	footer:SetPoint("BOTTOMLEFT", 2, 4)
+	-- whose stars: pulses like Worth Preparing's "Viewing" label
+	starsNote = UI.CreateLabel(pane, "", "GameFontNormalSmall")
+	starsNote:SetPoint("LEFT", footer, "RIGHT", 4, 0)
+	local pulse = starsNote:CreateAnimationGroup()
+	pulse:SetLooping("BOUNCE")
+	local fade = pulse:CreateAnimation("Alpha")
+	fade:SetFromAlpha(1)
+	fade:SetToAlpha(0.25)
+	fade:SetDuration(1)
+	fade:SetSmoothing("IN_OUT")
+	starsNote.pulse = pulse
+	starsNote:Hide()
 	hint = UI.CreateLabel(pane, "Hover an icon for its tooltip. Shift-click it to link, Ctrl-click to try on, right-click for more", "GameFontDisableSmall")
 	hint:SetPoint("BOTTOMRIGHT", -2, 4)
 
@@ -1883,6 +1998,7 @@ local function build(content)
 	if API.RegisterTourTarget then
 		API.RegisterTourTarget("loot.list", box)
 		API.RegisterTourTarget("loot.filters", { menuButtons.slot, menuButtons.usable })
+		API.RegisterTourTarget("loot.usable", menuButtons.usable)
 		API.RegisterTourTarget("loot.view", { listButton, viewButton })
 		API.RegisterTourTarget("loot.scope", scopeDropdown)
 		API.RegisterTourTarget("loot.search", search)
@@ -1905,17 +2021,17 @@ local function build(content)
 	end
 end
 
-local lastReady
+local lastReady, lastKey
 local function refresh()
 	if not pane then
 		return
 	end
 	local db = L.db
-	local selected, level = API.SelectedDungeon(), API.PlayerLevel()
-	if (db.scope == "open" and selected ~= lastDungeon) or level ~= lastLevel then
+	local selected, level, key = API.SelectedDungeon(), select(2, me()), viewKey()
+	if (db.scope == "open" and selected ~= lastDungeon) or level ~= lastLevel or key ~= lastKey then
 		dirty = true
 	end
-	lastDungeon, lastLevel = selected, level
+	lastDungeon, lastLevel, lastKey = selected, level, key
 	-- verdicts change with the quest log, not just the level
 	if db.scope == "ready" and not liveNow() then
 		local names = table.concat(scopeDungeons(), "|")
@@ -1951,6 +2067,7 @@ L.Debug = {
 	Lines = lines,
 	Search = function() return search end,
 	ItemRoom = function() return itemRoom end,
+	Faded = function() return faded end,
 }
 
 L.registered = API.RegisterTab({
@@ -1960,7 +2077,11 @@ L.registered = API.RegisterTab({
 	version = L.Version(),
 	build = build,
 	refresh = refresh,
+	perCharacter = true,
 	debug = function()
-		return "Live: " .. tostring(liveNow()) .. " (switch " .. tostring(live) .. ")\n" .. L.Run.DebugText() .. "\n" .. L.WantedDebugText()
+		local v = viewed()
+		return (v and ("Viewing: " .. tostring(v.name) .. " " .. tostring(v.key) .. ", level " .. tostring(v.level) .. ", "
+			.. (L.db.professions[v.key] and "professions saved" or "no professions saved") .. "\n") or "")
+			.. "Live: " .. tostring(liveNow()) .. " (switch " .. tostring(live) .. ")\n" .. L.Run.DebugText() .. "\n" .. L.WantedDebugText()
 	end,
 })

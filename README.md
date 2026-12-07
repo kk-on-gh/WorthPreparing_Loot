@@ -51,7 +51,7 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 ![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/gifs/stars.gif)
 
-* Click an item's star to want it. Stars are kept per character.
+* Click an item's star to want it. Stars are kept per character: pick another one at the top right of Worth Preparing's window to star items for them.
 * Tick "Wanted only" to list just your stars. Pick All dungeons too, and you can see at a glance which runs have something for you, and from which boss.
 
 ![image](https://cdn.jsdelivr.net/gh/kk-on-gh/WorthPreparing_Loot-Media@master/Screenshots/wanted.png)

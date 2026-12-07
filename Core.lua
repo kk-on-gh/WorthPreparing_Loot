@@ -19,6 +19,8 @@ local DEFAULTS = {
 	hiddenQualities = {},
 	hiddenSources = {},
 	usable = "anyone",
+	-- what "Usable by" does with the rest: "hide", or "fade" to keep them listed but faded
+	usableRest = "hide",
 	hideAboveLevel = false,
 	bestArmor = false,
 	otherFaction = false,
@@ -52,8 +54,10 @@ local DEFAULTS = {
 	-- [player GUID] = this character's current run (Run.lua)
 	runs = {},
 	banners = true,
-	-- [player GUID] = { [itemID] = how many you had when you starred it (true in older saves) }
+	-- [player GUID] = { [itemID] = how many you had when you starred it (true: not counted yet) }
 	wanted = {},
+	-- [player GUID] = { [profession] = true }, saved at logout, for "Usable by" while viewing that character
+	professions = {},
 }
 
 local function fill(db, defaults)
@@ -128,8 +132,57 @@ function L.API()
 	return (type(api) == "table" and (api.version or 0) >= 1) and api or nil
 end
 
-function L.Wanted()
-	local guid = UnitGUID("player") or "?"
+-- below the button like a dropdown, not at the cursor on top of it; a context menu where the client can't
+local function openBelow(owner, generator)
+	local ok, menu = pcall(function()
+		local manager = Menu and Menu.GetManager and Menu.GetManager()
+		local mixin = owner.menuMixin or (MenuVariants and MenuVariants.GetDefaultContextMenuMixin and MenuVariants.GetDefaultContextMenuMixin())
+		local anchor = (AnchorUtil and AnchorUtil.CreateAnchor) or CreateAnchor
+		if not (manager and manager.OpenMenu and mixin and anchor and MenuUtil.CreateRootMenuDescription and Menu.PopulateDescription) then
+			return nil
+		end
+		local root = MenuUtil.CreateRootMenuDescription(mixin)
+		Menu.PopulateDescription(generator, owner, root)
+		return manager:OpenMenu(owner, root, anchor("TOPLEFT", owner, "BOTTOMLEFT", 0, -2))
+	end)
+	if ok and menu then
+		return menu
+	end
+	return L.API().UI.Skin.ContextMenu(owner, generator)
+end
+
+local function claimsClick(_, buttonName, event)
+	return event == "GLOBAL_MOUSE_DOWN" and buttonName == "LeftButton"
+end
+
+-- a button's menu, toggled the way Blizzard's dropdowns do it: the button claims its own clicks
+-- (HandlesGlobalMouseEvent), so the menu manager doesn't close the menu before the click reopens it
+function L.ToggleMenu(owner, generator)
+	if owner.HandlesGlobalMouseEvent == nil then
+		owner.HandlesGlobalMouseEvent = claimsClick
+	end
+	if owner.wplMenu then
+		owner.wplMenu = nil
+		local manager = Menu and Menu.GetManager and Menu.GetManager()
+		if manager and manager.CloseMenus then
+			pcall(manager.CloseMenus, manager)
+		end
+		return
+	end
+	local m = openBelow(owner, generator)
+	if type(m) == "table" and m.SetClosedCallback then
+		owner.wplMenu = m
+		m:SetClosedCallback(function()
+			if owner.wplMenu == m then
+				owner.wplMenu = nil
+			end
+		end)
+	end
+end
+
+-- key: another character's GUID, nil for the one playing
+function L.Wanted(key)
+	local guid = key or UnitGUID("player") or "?"
 	L.db.wanted[guid] = L.db.wanted[guid] or {}
 	return L.db.wanted[guid]
 end
@@ -171,8 +224,8 @@ function L.ItemCount(id)
 	return itemCount(id)
 end
 
-function L.IsWanted(id)
-	return L.Wanted()[id] ~= nil
+function L.IsWanted(id, key)
+	return L.Wanted(key)[id] ~= nil
 end
 
 -- redraw what shows the stars: the Mini Panel and quest rewards
@@ -186,8 +239,9 @@ local function wantedChanged()
 	end
 end
 
-function L.SetWanted(id, on)
-	L.Wanted()[id] = on and (itemCount(id) or 0) or nil
+-- another character's bags can't be read: its count is taken at its next bag check
+function L.SetWanted(id, on, key)
+	L.Wanted(key)[id] = on and (key and true or itemCount(id) or 0) or nil
 	wantedChanged()
 end
 
@@ -363,7 +417,7 @@ local OPTION_KEYS = { "portraits", "banners", "unwantOnLoot", "questStars", "tin
 
 -- view, filters and layout; wanted items, runs, the options and pending upgrade steps stay
 function L.ResetTab()
-	local db, keep = L.db, { wanted = L.db.wanted, runs = L.db.runs, guidePanel = L.db.guidePanel }
+	local db, keep = L.db, { wanted = L.db.wanted, runs = L.db.runs, guidePanel = L.db.guidePanel, professions = L.db.professions }
 	for _, key in ipairs(OPTION_KEYS) do
 		keep[key] = db[key]
 	end
@@ -434,6 +488,7 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("MODIFIER_STATE_CHANGED")
+events:RegisterEvent("PLAYER_LOGOUT")
 events:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" and arg1 == ADDON then
 		-- new since 0.1.2: off for saves that predate it
@@ -493,6 +548,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
 	elseif event == "GET_ITEM_INFO_RECEIVED" then
 		if L.OnItemInfo then
 			L.OnItemInfo(arg1)
+		end
+	elseif event == "PLAYER_LOGOUT" then
+		local guid = UnitGUID("player")
+		local ok, known = pcall(L.Data.MyProfessions)
+		if guid and ok and type(known) == "table" then
+			L.db.professions[guid] = known
 		end
 	elseif event == "MODIFIER_STATE_CHANGED" then
 		if L.OnModifier then

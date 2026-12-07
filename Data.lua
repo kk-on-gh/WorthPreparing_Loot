@@ -514,6 +514,8 @@ local function add(list, dungeon, raw, fields)
 	}
 	-- "Gnomeregan trash (rare)": any trash, not a mob (FDJ's own test)
 	if item.mob and (item.mob:lower() == "trash" or item.mob:lower():find(" trash", 1, true)) then
+		local note = item.mob:lower():match("%((.-)%)%s*$")
+		item.dropNote = (note == "rare" or note == "very rare") and (note .. " drop") or nil
 		item.mob = nil
 	end
 	for k, v in pairs(fields) do

@@ -3,6 +3,26 @@ local _, L = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 L.CHANGELOG = {
 	{
+		version = "0.2.1", date = "2026-12-06", shipped = true,
+		sections = {
+			{ heading = "Added", items = {
+				"Star items for your other characters: the Loot tab follows the character picked at the top right of Worth Preparing's window (or a Roster cell you click). Their stars, \"Wanted only\", \"Usable by: Me\", \"Around my level\" and \"Ready to run\" all answer for them. Live, the Mini Panel and drop alerts stay with the character you're playing. Needs Worth Preparing 0.5.1 or newer.",
+			}},
+			{ heading = "Changed", items = {
+				"Usable by can fade what the class can't use instead of hiding it, with the reason (an armor or weapon type, or a recipe's profession) in red: \"Fade them\" in its menu. Starred items never fade.",
+				"Trash items in Icons view show their slot and type like everything else, then the mob that drops them when the journal names one, or how rarely they drop (\"very rare drop\") when it says.",
+				"Slot, Type, Quality, From, Usable by, View and the Mini Panel's Filter open their menu below the button, like a dropdown, and a second click closes it. Usable by stays open while you change several things in it.",
+			}},
+			{ heading = "Fixed", items = {
+				"A boss could show as killed when something on its loot list dropped elsewhere, recipes most of all (they drop more widely than listed). Loot now only counts a drop as a kill for an item no other boss lists, in any dungeon, and never for a recipe.",
+				"A wanted item that several bosses list now gets its drop alert even before any of them is down.",
+				"Boss kills are noticed more often: Loot now reads the experience line in chat when a boss dies.",
+				"Pulling a boss Loot had only guessed was dead (from its loot) no longer starts the run over and loses your real kills. The guess is dropped instead.",
+				"A boss you just killed, the last one most of all, could move on right away instead of staying up to show what dropped.",
+			}},
+		},
+	},
+	{
 		version = "0.2", date = "2026-12-05", shipped = true,
 		sections = {
 			{ heading = "Highlights", items = {

@@ -9,7 +9,7 @@ L.Run = R
 -- back in within this long of leaving, same instance: the same run
 local RUN_IDLE_SECONDS = 1800
 local RUN_EVENTS = {
-	"ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "UNIT_DIED", "CHAT_MSG_COMBAT_HOSTILE_DEATH", "CHAT_MSG_LOOT",
+	"ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "UNIT_DIED", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_LOOT",
 	"START_LOOT_ROLL", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
 }
 
@@ -305,15 +305,18 @@ function R.DropTime(id, key)
 	return at
 end
 
-local function killed(boss)
+-- how: what said so, for /wprep debug
+local function killed(boss, how)
 	if not boss or not run then
 		return
 	end
 	local fresh = not run.kills[boss.key]
 	run.kills[boss.key] = run.kills[boss.key] or time()
+	run.how = run.how or {}
+	run.how[boss.key] = run.how[boss.key] or how
 	run.dungeon = boss.dungeon
-	-- a kill moves things on: a pick or that boss's target lets go
-	if run.focus == boss.key or run.focusWhy == "picked" then
+	-- a kill moves things on: a pick or that boss's target lets go. A repeat report of it (BOSS_KILL, XP, corpse) doesn't
+	if fresh and (run.focus == boss.key or run.focusWhy == "picked") then
 		run.focus, run.focusWhy = nil, nil
 	end
 	-- a new kill stays up for a while first, unless something else (a target, a pull) takes over
@@ -332,14 +335,40 @@ local function killed(boss)
 	notify()
 end
 
--- the boss this item came from: the one whose corpse it was on, else the latest kill that lists it, else trash
-local function bossForItem(id, sourceBoss)
+-- [itemID] = how many bosses list it, across every dungeon (shared drops, recipes most of all, list several)
+local listedBy
+local function bossesListing(id)
+	if not listedBy then
+		listedBy = {}
+		local api = L.API()
+		for _, d in ipairs(api and api.Dungeons and api.Dungeons() or {}) do
+			for _, item in ipairs(D.Items(d.name)) do
+				if item.kind ~= "quest" then
+					listedBy[item.id] = (listedBy[item.id] or 0) + 1
+				end
+			end
+		end
+	end
+	return listedBy[id] or 0
+end
+
+-- the boss this item came from: the one whose corpse it was on, else the latest kill that lists it, else trash.
+-- fromTrash: the corpse was a known mob that isn't a boss
+local function bossForItem(id, sourceBoss, fromTrash)
 	local keys = itemBosses[id]
 	if not keys then
 		return nil
 	end
 	if sourceBoss and contains(keys, sourceBoss.key) then
 		return sourceBoss.key
+	end
+	if fromTrash then
+		for _, key in ipairs(keys) do
+			if not byKey[key] then
+				return key
+			end
+		end
+		return "trash"
 	end
 	local best, bestAt
 	for _, key in ipairs(keys) do
@@ -356,11 +385,21 @@ local function bossForItem(id, sourceBoss)
 			return key -- trash
 		end
 	end
-	-- only one boss lists it: it must have died
-	if #keys == 1 and byKey[keys[1]] then
-		killed(byKey[keys[1]])
-		return keys[1]
+	-- only one boss anywhere lists it, and it isn't a recipe (those drop more widely than listed): it must have died
+	if #keys == 1 and byKey[keys[1]] and bossesListing(id) == 1 then
+		local slot
+		for _, item in ipairs(D.Items(byKey[keys[1]].dungeon)) do
+			if item.id == id then
+				slot = item.slot
+			end
+		end
+		if slot ~= "recipe" then
+			killed(byKey[keys[1]], "its loot")
+			return keys[1]
+		end
 	end
+	-- no telling which boss: still a drop, so a wanted one is told
+	return "trash"
 end
 
 -- a wanted item, once per drop: up for a roll or on a corpse you opened, else when someone gets it
@@ -374,11 +413,22 @@ local function tell(drop, link)
 	end
 end
 
-local function dropped(id, who, sourceBoss, link)
+local function dropped(id, who, sourceBoss, link, fromTrash)
 	if not id or not run then
 		return
 	end
-	local key = bossForItem(id, sourceBoss)
+	-- loot chat after its loot window or roll: the same drop, so no second guess at its boss
+	if not sourceBoss and not fromTrash then
+		for _, drop in ipairs(run.drops) do
+			if drop.id == id and not drop.who and who then
+				drop.who = who
+				tell(drop, link)
+				notify()
+				return
+			end
+		end
+	end
+	local key = bossForItem(id, sourceBoss, fromTrash)
 	if not key then
 		return
 	end
@@ -407,7 +457,7 @@ local function pattern(format)
 	return "^" .. p .. "$"
 end
 
-local lootPatterns, deathPatterns, resetPattern
+local lootPatterns, resetPattern
 local function patterns()
 	if lootPatterns then
 		return
@@ -420,13 +470,6 @@ local function patterns()
 		local p = pattern(spec[1])
 		if p then
 			lootPatterns[#lootPatterns + 1] = { p, spec[2] }
-		end
-	end
-	deathPatterns = {}
-	for _, format in ipairs({ _G.UNITDIESOTHER, _G.SELFKILLOTHER, _G.PARTYKILLOTHER }) do
-		local p = pattern(format)
-		if p then
-			deathPatterns[#deathPatterns + 1] = p
 		end
 	end
 	resetPattern = pattern(_G.INSTANCE_RESET_SUCCESS)
@@ -451,18 +494,21 @@ local function onLootChat(text)
 	end
 end
 
-local function onDeathChat(text)
+-- names the kill; secret mid-fight, so mostly the last of a pack, which bosses usually are
+local xpPattern
+local function onXPChat(text)
 	text = plain(text)
 	if type(text) ~= "string" then
 		return
 	end
-	patterns()
-	for _, p in ipairs(deathPatterns) do
-		local name = text:match(p)
-		if name and byName[name:lower()] then
-			killed(byName[name:lower()])
-			return
-		end
+	-- "X dies, you gain N experience." with rested and group tails, so not anchored at the end
+	if not xpPattern then
+		local xp = pattern(_G.COMBATLOG_XPGAIN_FIRSTPERSON)
+		xpPattern = xp and xp:gsub("%%%.%$$", ""):gsub("%$$", "") or false
+	end
+	local name = xpPattern and text:match(xpPattern)
+	if name and byName[name:lower()] then
+		killed(byName[name:lower()], "xp in chat")
 	end
 end
 
@@ -471,7 +517,7 @@ local function onLootWindow()
 	for slot = 1, count do
 		local link = GetLootSlotLink and GetLootSlotLink(slot)
 		local source = GetLootSourceInfo and npcFromGUID((GetLootSourceInfo(slot)))
-		dropped(itemFromLink(link), nil, source and byNpc[source], plain(link))
+		dropped(itemFromLink(link), nil, source and byNpc[source], plain(link), source ~= nil and not byNpc[source])
 	end
 end
 
@@ -512,7 +558,7 @@ local function onTarget()
 	local npc = npcFromGUID(UnitGUID("target"))
 	local boss = npc and byNpc[npc]
 	if boss and plain(UnitIsDead("target")) then
-		killed(boss)
+		killed(boss, "dead target")
 		return
 	end
 	if boss and not R.Killed(boss.key) then
@@ -559,9 +605,13 @@ events:SetScript("OnEvent", function(_, event, ...)
 		bossName = bossName or plain(name)
 		local boss = type(bossName) == "string" and byName[bossName:lower()]
 		-- fighting a boss this run already killed: it's a fresh copy (a reset this run didn't hear, or one by
-		-- your group's leader)
+		-- your group's leader). Unless only its loot said so: then that guess was wrong
 		if boss and run.kills[boss.key] then
-			startOver()
+			if run.how and run.how[boss.key] == "its loot" then
+				run.kills[boss.key], run.how[boss.key] = nil, nil
+			else
+				startOver()
+			end
 		end
 		if boss and not R.Killed(boss.key) then
 			run.focus, run.focusWhy = boss.key, "fight"
@@ -587,15 +637,15 @@ events:SetScript("OnEvent", function(_, event, ...)
 		bossName = bossName or plain(name)
 		local boss = type(bossName) == "string" and byName[bossName:lower()]
 		if boss and (not dungeon or boss.dungeon == dungeon or contains(here, dungeon)) then
-			killed(boss)
+			killed(boss, "encounter")
 		end
 	elseif event == "UNIT_DIED" then
 		local npc = npcFromGUID((...))
 		if npc and byNpc[npc] then
-			killed(byNpc[npc])
+			killed(byNpc[npc], "died")
 		end
-	elseif event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
-		onDeathChat((...))
+	elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
+		onXPChat((...))
 	elseif event == "CHAT_MSG_LOOT" then
 		onLootChat((...))
 	elseif event == "START_LOOT_ROLL" then
@@ -623,7 +673,7 @@ function startOver()
 	if not run then
 		return
 	end
-	run.kills, run.drops, run.focus, run.focusWhy, run.holdUntil, run.copy = {}, {}, nil, nil, nil, nil
+	run.kills, run.drops, run.focus, run.focusWhy, run.holdUntil, run.copy, run.how = {}, {}, nil, nil, nil, nil, nil
 	run.last = time()
 	notify()
 end
@@ -744,7 +794,7 @@ function R.DebugText()
 	if run then
 		local kills = {}
 		for key in pairs(run.kills) do
-			kills[#kills + 1] = byKey[key] and byKey[key].name or key
+			kills[#kills + 1] = (byKey[key] and byKey[key].name or key) .. " (" .. tostring(run.how and run.how[key] or "?") .. ")"
 		end
 		add("Run: ", tostring(run.instance), ", kills: ", #kills > 0 and table.concat(kills, ", ") or "none", ", drops: ", #run.drops,
 			", focus: ", tostring(run.focus and byKey[run.focus] and byKey[run.focus].name), " (", tostring(run.focusWhy), ")")

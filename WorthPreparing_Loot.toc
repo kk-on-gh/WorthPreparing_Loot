@@ -2,7 +2,7 @@
 ## Title: Worth Preparing: Loot
 ## Notes: Adds a Loot tab to Worth Preparing: what every dungeon's bosses, rares, trash and quests give, to search and filter. Reads ForeverDungeonJournal's loot data.
 ## Author: Malice
-## Version: 0.2
+## Version: 0.2.1
 ## Group: WorthPreparing
 ## Dependencies: WorthPreparing, ForeverDungeonJournal
 ## SavedVariables: WorthPreparingLootDB
