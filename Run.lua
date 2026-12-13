@@ -731,6 +731,14 @@ do
 	if api and api.startOver and api.RegisterStartOver then
 		api.RegisterStartOver("loot", startOver)
 	end
+	-- WP 0.5.3: the wing can become sure with no zone event
+	if api and type(api.RegisterWingChanged) == "function" then
+		api.RegisterWingChanged("loot", function()
+			if R.Inside() and checkWing() then
+				notify()
+			end
+		end)
+	end
 end
 
 -- "Ruins of Lordaeron has been reset." comes while you're outside (you can only reset from there), so this

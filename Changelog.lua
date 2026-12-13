@@ -3,6 +3,14 @@ local _, L = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 L.CHANGELOG = {
 	{
+		version = "0.2.3", date = "2026-12-12", shipped = true,
+		sections = {
+			{ heading = "Fixed", items = {
+				"In Scarlet Monastery, entering a wing by a door you hadn't used before could keep the last wing's run (its kills and drops), even once the right bosses showed. It now starts a new run as soon as it knows the wing. Needs Worth Preparing 0.5.3 or newer.",
+			}},
+		},
+	},
+	{
 		version = "0.2.2", date = "2026-12-12", shipped = true,
 		sections = {
 			{ heading = "Fixed", items = {

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.3] - 2026-12-12
+
+### Fixed
+- In Scarlet Monastery, entering a wing by a door you hadn't used before could keep the last wing's run (its kills and drops), even once the right bosses showed. It now starts a new run as soon as it knows the wing. Needs Worth Preparing 0.5.3 or newer.
+
 ## [0.2.2] - 2026-12-12
 
 ### Fixed
