@@ -3,6 +3,14 @@ local _, L = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 L.CHANGELOG = {
 	{
+		version = "0.2.2", date = "2026-12-12", shipped = true,
+		sections = {
+			{ heading = "Fixed", items = {
+				"In Scarlet Monastery, the Mini Panel could show the bosses of the last wing you were in (the Graveyard's while you were in the Library) until you pulled a boss. Going into another wing now starts a new run there. Needs Worth Preparing 0.5.2 or newer.",
+			}},
+		},
+	},
+	{
 		version = "0.2.1", date = "2026-12-06", shipped = true,
 		sections = {
 			{ heading = "Added", items = {
