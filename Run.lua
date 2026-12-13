@@ -11,9 +11,10 @@ local RUN_IDLE_SECONDS = 1800
 local RUN_EVENTS = {
 	"ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "UNIT_DIED", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_LOOT",
 	"START_LOOT_ROLL", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
+	"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
 }
 
-local run -- { instance, dungeon, kills = { [key] = time }, drops = { { id, key, who, t } }, focus, focusWhy, last, left }
+local run -- { instance, wing, dungeon, kills = { [key] = time }, drops = { { id, key, who, t } }, focus, focusWhy, last, left }
 local firstZone = true
 local here = {} -- the dungeon (or wings) you're in
 local startOver
@@ -130,10 +131,30 @@ function R.Inside()
 	return #here > 0 and run ~= nil
 end
 
--- which wing of this instance the run is in: the last boss killed or targeted, else the first
+-- the wing you're in, when Worth Preparing is sure (Scarlet Monastery); nil on Worth Preparing 0.5.1 and older
+local function sureWing()
+	if #here < 2 then
+		return nil
+	end
+	local api = L.API()
+	if not (api and type(api.CurrentWing) == "function") then
+		return nil
+	end
+	local ok, wing = pcall(api.CurrentWing)
+	if ok and type(wing) == "string" and contains(here, wing) then
+		return wing
+	end
+end
+
+-- which wing of this instance the run is in: the one you're surely in, else the last boss killed or targeted,
+-- else the one open in Worth Preparing, else the first
 function R.Dungeon()
 	if not R.Inside() then
 		return nil
+	end
+	local wing = sureWing()
+	if wing then
+		return wing
 	end
 	if run.dungeon and contains(here, run.dungeon) then
 		return run.dungeon
@@ -594,6 +615,28 @@ function R.TargetReadable()
 	return guid ~= nil
 end
 
+local function newRun(instanceName)
+	local all, guid = store()
+	run = { instance = instanceName, kills = {}, drops = {}, last = time() }
+	all[guid] = run
+end
+
+-- each wing is its own instance: a run from another wing starts over. Only once Worth Preparing is sure
+-- of the wing; true if the run changed
+local function checkWing()
+	local wing = run and sureWing()
+	if not wing then
+		return false
+	end
+	local was = (run.dungeon and contains(here, run.dungeon) and run.dungeon) or run.wing
+	local changed = was ~= nil and was ~= wing
+	if changed then
+		newRun(run.instance)
+	end
+	run.wing = wing
+	return changed
+end
+
 events:SetScript("OnEvent", function(_, event, ...)
 	if not run then
 		return
@@ -664,6 +707,10 @@ events:SetScript("OnEvent", function(_, event, ...)
 		local unit = plain((...))
 		if type(unit) == "string" then
 			checkCopy(unit)
+		end
+	elseif event:find("^ZONE_CHANGED") then
+		if checkWing() then
+			notify()
 		end
 	end
 end)
@@ -751,11 +798,11 @@ function R.OnZone()
 		local away = run and time() - (run.left or run.last or 0) or 0
 		local walkedIn = not wasInside and not loggedIn
 		if not run or run.instance ~= instanceName or (walkedIn and away > RUN_IDLE_SECONDS) then
-			run = { instance = instanceName, kills = {}, drops = {}, last = time() }
-			all[guid] = run
+			newRun(instanceName)
 		end
-		run.last, run.left = time(), nil
 		index()
+		checkWing()
+		run.last, run.left = time(), nil
 		listen(true)
 	else
 		if run and wasInside then
@@ -790,13 +837,14 @@ function R.DebugText()
 		end
 		lines[#lines + 1] = table.concat(parts, "")
 	end
-	add("Inside: ", tostring(R.Inside()), ", here: ", table.concat(here, " / "), ", wing: ", tostring(R.Dungeon()))
+	add("Inside: ", tostring(R.Inside()), ", here: ", table.concat(here, " / "), ", wing: ", tostring(R.Dungeon()),
+		", sure of: ", tostring(sureWing()))
 	if run then
 		local kills = {}
 		for key in pairs(run.kills) do
 			kills[#kills + 1] = (byKey[key] and byKey[key].name or key) .. " (" .. tostring(run.how and run.how[key] or "?") .. ")"
 		end
-		add("Run: ", tostring(run.instance), ", kills: ", #kills > 0 and table.concat(kills, ", ") or "none", ", drops: ", #run.drops,
+		add("Run: ", tostring(run.instance), ", wing: ", tostring(run.wing), ", boss kills: ", #kills > 0 and table.concat(kills, ", ") or "none", ", drops: ", #run.drops,
 			", focus: ", tostring(run.focus and byKey[run.focus] and byKey[run.focus].name), " (", tostring(run.focusWhy), ")")
 	end
 	local boss, why = R.Shown()

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.2]
+
+### Fixed
+- In Scarlet Monastery, the Mini Panel could show the bosses of the last wing you were in (the Graveyard's while you were in the Library) until you pulled a boss. Going into another wing now starts a new run there. Needs Worth Preparing 0.5.2 or newer.
+
 ## [0.2.1] - 2026-12-06
 
 ### Added
